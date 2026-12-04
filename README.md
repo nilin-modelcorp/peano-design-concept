@@ -12,4 +12,6 @@ The Peano rendering is a finite L-system approximation, with 9^n vertices on a 3
 
 The portrait study now uses a generalized Hilbert (Gilbert) traversal of the entire rectangle, rather than a stretched or tiled Peano curve. Adapted from https://github.com/jakubcerveny/gilbert under BSD-2-Clause (GILBERT-LICENSE.txt).
 
-The main page is now a bare scrollable strip. Only visible recursion branches are generated from a fixed 32 × 2^40 grid; browser scroll coordinates are rebased for long sessions. An orange ball advances at 46 CSS pixels per second along the traversal, interpolating each unit grid edge. If scrolling or motion carries it outside the viewport, it is repositioned onto a visible part of the path. This visibility adjustment is separate from constant-speed motion.
+The main page is now a bare scrollable strip. Only visible recursion branches are generated from a fixed 32 × 2^40 grid; browser scroll coordinates are rebased for long sessions. An orange ball follows the traversal as you scroll; its path distance is proportional to scroll distance.
+
+Scroll-driven ball: path distance is an absolute function of rebased scroll position (32 CSS path pixels per scroll pixel). No clock, idle animation, or offscreen reanchoring. Reverse scrolling retraces the same path. The camera follows at viewport edges when needed to retain visibility.
