@@ -17,3 +17,5 @@ The main page is now a bare scrollable strip. Only visible recursion branches ar
 Scroll-driven ball: path distance is an absolute function of rebased scroll position (32 CSS path pixels per scroll pixel). No clock, idle animation, or offscreen reanchoring. Reverse scrolling retraces the same path. The camera follows at viewport edges when needed to retain visibility.
 
 Five scroll-linked balls are distributed from near the top to near the bottom. The strip is half its previous width, regenerated on a 16-column grid with equal x/y spacing. All balls share the same scroll-to-path ratio (16 path pixels per scroll pixel).
+
+Width (80–480 px) and fineness (8/16/32/64 columns) sliders control repeated strips filling the viewport. Each strip keeps equal x/y spacing and five scroll-linked balls. Geometry is rendered once per update into a reusable tile, then copied across the width. Fade and cutoff remain measured along path length.

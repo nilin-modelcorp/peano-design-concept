@@ -1,10 +1,13 @@
 // Generalized Hilbert (Gilbert) traversal, adapted from Jakub Červený.
 // BSD-2-Clause; see GILBERT-LICENSE.txt and https://github.com/jakubcerveny/gilbert.
 const canvas=document.querySelector('#curve');
-const context=canvas.getContext('2d');
+const screen=canvas.getContext('2d');
+const tile=document.createElement('canvas');
+const context=tile.getContext('2d');
 // A single fixed rectangular traversal. Generate only recursion branches
 // intersecting the viewport; never regenerate its enclosing dimensions.
-const WIDTH=16, HEIGHT=2**40;
+let WIDTH=16;
+const HEIGHT=2**40;
 const BALL_LEVELS=[0,.25,.5,.75,1];
 let step=10, frame=0;
 function visiblePoints(width,height,low,high) {
@@ -53,9 +56,16 @@ function pointAt(width,height,target) {
 let offset=0;
 // One scroll pixel advances WIDTH pixels along the curve. This matches
 // the average path length per row and is independent of time or frame rate.
-const PATH_PER_SCROLL=WIDTH;
+
 let cacheKey='',points=[];
 let mode='cutoff';
+const widthControl=document.querySelector('#strip-width');
+const fineControl=document.querySelector('#fineness');
+for(const control of [widthControl,fineControl])control.addEventListener('input',()=>{
+  document.querySelector('#width-value').value=`${widthControl.value} px`;
+  document.querySelector('#fineness-value').value=`${2**Number(fineControl.value)} cells`;
+  schedule();
+});
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 for(const button of modeButtons)button.addEventListener('click',()=>{
   mode=button.dataset.mode;
@@ -63,7 +73,7 @@ for(const button of modeButtons)button.addEventListener('click',()=>{
   schedule();
 });
 function scrollPosition(distance,cellSize,screenOffset){
-  const index=Math.min(WIDTH*HEIGHT-2,Math.max(0,(distance+screenOffset-40)*PATH_PER_SCROLL/cellSize));
+  const index=Math.min(WIDTH*HEIGHT-2,Math.max(0,(distance+screenOffset-40)*WIDTH/cellSize));
   const base=Math.floor(index),fraction=index-base;
   const a=pointAt(WIDTH,HEIGHT,base),b=pointAt(WIDTH,HEIGHT,base+1);
   return [a[0]+(b[0]-a[0])*fraction,a[1]+(b[1]-a[1])*fraction];
@@ -74,9 +84,13 @@ function draw(){
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
     canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
   }
-  context.setTransform(ratio,0,0,ratio,0,0);context.clearRect(0,0,w,h);
-  step=Math.min(341,w-48)/2/(WIDTH-1);
-  const distance=offset+scrollY,left=(w-(WIDTH-1)*step)/2;
+  const stripWidth=Number(widthControl.value);
+  WIDTH=2**Number(fineControl.value);
+  tile.width=Math.round(stripWidth*ratio);tile.height=Math.round(h*ratio);
+  context.setTransform(ratio,0,0,ratio,0,0);
+  screen.setTransform(ratio,0,0,ratio,0,0);screen.clearRect(0,0,w,h);
+  step=(stripWidth-16)/(WIDTH-1);
+  const distance=offset+scrollY,left=8;
   const inset=Math.min(115,h*.22);
   const positions=BALL_LEVELS.map(level=>scrollPosition(distance,step,inset+(h-2*inset)*level));
   // Keep the group visible without changing any ball's arc-length mapping.
@@ -84,14 +98,14 @@ function draw(){
   const lower=Math.max(...ys)-h+14,upper=Math.min(...ys)-14;
   const top=Math.max(0,Math.max(lower,Math.min(distance,upper)));
   const low=Math.floor((top-40)/step)-4,high=Math.ceil((top+h-40)/step)+4;
-  const key=`${low}:${high}`;
+  const key=`${WIDTH}:${low}:${high}`;
   if(key!==cacheKey){
     points=visiblePoints(WIDTH,HEIGHT,low,high);
     cacheKey=key;
   }
   // Fade in traversal space, with the same offsets as the five balls.
-  const startIndex=Math.max(0,(distance+inset-40)*PATH_PER_SCROLL/step);
-  const indexSpan=(h-2*inset)*PATH_PER_SCROLL/step;
+  const startIndex=Math.max(0,(distance+inset-40)*WIDTH/step);
+  const indexSpan=(h-2*inset)*WIDTH/step;
   function curveAlpha(index){
     const t=(index-startIndex)/indexSpan;
     if(mode==='cutoff')return t<.25||t>.75?1:0;
@@ -131,6 +145,8 @@ function draw(){
     context.fill();context.shadowBlur=0;
     context.strokeStyle='#fff0d9';context.lineWidth=1.3;context.stroke();
   }
+  // Render the shared geometry once, then repeat it across the viewport.
+  for(let x=0;x<w;x+=stripWidth)screen.drawImage(tile,x,0,stripWidth,h);
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(draw);}
 addEventListener('scroll',()=>{
