@@ -19,3 +19,5 @@ Scroll-driven ball: path distance is an absolute function of rebased scroll posi
 Five scroll-linked balls are distributed from near the top to near the bottom. The strip is half its previous width, regenerated on a 16-column grid with equal x/y spacing. All balls share the same scroll-to-path ratio (16 path pixels per scroll pixel).
 
 Width (80–480 px) and fineness (8/16/32/64 columns) sliders control repeated strips filling the viewport. Each strip keeps equal x/y spacing and five scroll-linked balls. Geometry is rendered once per update into a reusable tile, then copied across the width. Fade and cutoff remain measured along path length.
+
+Routes: `/peano/` hosts the scrollable curve (still the generalized Hilbert construction); `/cantor/` shows the middle-third Cantor set along x with stages 0–N stacked vertically. Cantor controls adjust maximum subdivision level and row spacing. `/` redirects to `/peano/`.
