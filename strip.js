@@ -82,7 +82,12 @@ function draw(){
     points=visiblePoints(WIDTH,HEIGHT,low,high);
     cacheKey=key;
   }
-  context.strokeStyle='#d9f18b';context.lineWidth=1.2;context.lineJoin='round';context.beginPath();
+  const curveFade=context.createLinearGradient(0,0,0,h);
+  curveFade.addColorStop(0,'rgba(217,241,139,1)');
+  curveFade.addColorStop(.25,'rgba(217,241,139,0)');
+  curveFade.addColorStop(.75,'rgba(217,241,139,0)');
+  curveFade.addColorStop(1,'rgba(217,241,139,1)');
+  context.strokeStyle=curveFade;context.lineWidth=1.2;context.lineJoin='round';context.beginPath();
   let previous;
   for(const [x,y] of points){
     const px=left+x*step,py=40+y*step-top;
