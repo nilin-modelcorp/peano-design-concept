@@ -55,6 +55,13 @@ let offset=0;
 // the average path length per row and is independent of time or frame rate.
 const PATH_PER_SCROLL=WIDTH;
 let cacheKey='',points=[];
+let mode='cutoff';
+const modeButtons=[...document.querySelectorAll('[data-mode]')];
+for(const button of modeButtons)button.addEventListener('click',()=>{
+  mode=button.dataset.mode;
+  for(const item of modeButtons)item.setAttribute('aria-pressed',String(item===button));
+  schedule();
+});
 function scrollPosition(distance,cellSize,screenOffset){
   const index=Math.min(WIDTH*HEIGHT-2,Math.max(0,(distance+screenOffset-40)*PATH_PER_SCROLL/cellSize));
   const base=Math.floor(index),fraction=index-base;
@@ -87,6 +94,7 @@ function draw(){
   const indexSpan=(h-2*inset)*PATH_PER_SCROLL/step;
   function curveAlpha(index){
     const t=(index-startIndex)/indexSpan;
+    if(mode==='cutoff')return t<.25||t>.75?1:0;
     if(t<.25)return Math.max(0,Math.min(1,1-4*t));
     if(t<=.75)return 0;
     return Math.max(0,Math.min(1,4*(t-.75)));
@@ -96,11 +104,20 @@ function draw(){
   for(const point of points){
     const [x,y,index]=point;
     if(previous&&index===previous[2]+1){
-      context.globalAlpha=curveAlpha(index-.5);
-      if(context.globalAlpha>0){
+      const cuts=[index-1,index];
+      if(mode==='cutoff')for(const fraction of [.25,.75]){
+        const boundary=startIndex+indexSpan*fraction;
+        if(boundary>index-1&&boundary<index)cuts.push(boundary);
+      }
+      cuts.sort((a,b)=>a-b);
+      for(let i=1;i<cuts.length;i++){
+        context.globalAlpha=curveAlpha((cuts[i-1]+cuts[i])/2);
+        if(context.globalAlpha===0)continue;
+        const from=cuts[i-1]-(index-1),to=cuts[i]-(index-1);
+        const dx=x-previous[0],dy=y-previous[1];
         context.beginPath();
-        context.moveTo(left+previous[0]*step,40+previous[1]*step-top);
-        context.lineTo(left+x*step,40+y*step-top);
+        context.moveTo(left+(previous[0]+dx*from)*step,40+(previous[1]+dy*from)*step-top);
+        context.lineTo(left+(previous[0]+dx*to)*step,40+(previous[1]+dy*to)*step-top);
         context.stroke();
       }
     }

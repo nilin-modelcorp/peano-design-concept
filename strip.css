@@ -1,1 +1,3 @@
 *{box-sizing:border-box}html{background:#101b36;scrollbar-color:#46536b #101b36}body{margin:0}canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#scroll-space{height:200000px}
+
+.modes{position:fixed;z-index:2;top:18px;right:18px;display:flex;border:1px solid #46536b;border-radius:6px;background:#101b36;overflow:hidden}.modes button{font:14px system-ui,sans-serif;padding:9px 13px;border:0;background:transparent;color:#a6b4cf;cursor:pointer}.modes button[aria-pressed=true]{background:#d9f18b;color:#101b36}.modes button:focus-visible{outline:2px solid #ff875e;outline-offset:-3px}
