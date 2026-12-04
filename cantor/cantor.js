@@ -1,15 +1,13 @@
 const host=document.querySelector('#cantor');
 const levels=document.querySelector('#levels');
-const spacing=document.querySelector('#spacing');
 const ns='http://www.w3.org/2000/svg';
 function render(){
-  const depth=Number(levels.value),pitch=Number(spacing.value);
+  const depth=Number(levels.value);
   document.querySelector('#levels-value').value=depth;
-  document.querySelector('#spacing-value').value=`${pitch} px`;
   const fragment=document.createDocumentFragment();
   let intervals=[[0,1]];
   for(let n=0;n<=depth;n++){
-    const row=document.createElement('section');row.className='cantor-row';row.style.height=`${pitch}px`;
+    const row=document.createElement('section');row.className='cantor-row';
     const label=document.createElement('span');label.textContent=n;label.setAttribute('aria-hidden','true');
     const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 1 1');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('role','img');svg.setAttribute('aria-label',`Subdivision ${n}: ${2**n} intervals`);
     for(const [start,end] of intervals){
@@ -20,4 +18,4 @@ function render(){
   }
   host.replaceChildren(fragment);
 }
-levels.addEventListener('input',render);spacing.addEventListener('input',render);render();
+levels.addEventListener('input',render);render();
