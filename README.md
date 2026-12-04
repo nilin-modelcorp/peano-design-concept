@@ -15,3 +15,5 @@ The portrait study now uses a generalized Hilbert (Gilbert) traversal of the ent
 The main page is now a bare scrollable strip. Only visible recursion branches are generated from a fixed 32 × 2^40 grid; browser scroll coordinates are rebased for long sessions. An orange ball follows the traversal as you scroll; its path distance is proportional to scroll distance.
 
 Scroll-driven ball: path distance is an absolute function of rebased scroll position (32 CSS path pixels per scroll pixel). No clock, idle animation, or offscreen reanchoring. Reverse scrolling retraces the same path. The camera follows at viewport edges when needed to retain visibility.
+
+Five scroll-linked balls are distributed from near the top to near the bottom. The strip is half its previous width, regenerated on a 16-column grid with equal x/y spacing. All balls share the same scroll-to-path ratio (16 path pixels per scroll pixel).

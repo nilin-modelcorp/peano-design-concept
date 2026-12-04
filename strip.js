@@ -4,7 +4,8 @@ const canvas=document.querySelector('#curve');
 const context=canvas.getContext('2d');
 // A single fixed rectangular traversal. Generate only recursion branches
 // intersecting the viewport; never regenerate its enclosing dimensions.
-const WIDTH=32, HEIGHT=2**40;
+const WIDTH=16, HEIGHT=2**40;
+const BALL_LEVELS=[0,.25,.5,.75,1];
 let step=10, frame=0;
 function visiblePoints(width,height,low,high) {
   const result=[];
@@ -54,8 +55,8 @@ let offset=0;
 // the average path length per row and is independent of time or frame rate.
 const PATH_PER_SCROLL=WIDTH;
 let cacheKey='',points=[];
-function scrollPosition(distance,cellSize,viewportHeight){
-  const index=Math.min(WIDTH*HEIGHT-2,Math.max(0,(distance+viewportHeight*.46)*PATH_PER_SCROLL/cellSize));
+function scrollPosition(distance,cellSize,screenOffset){
+  const index=Math.min(WIDTH*HEIGHT-2,Math.max(0,(distance+screenOffset-40)*PATH_PER_SCROLL/cellSize));
   const base=Math.floor(index),fraction=index-base;
   const a=pointAt(WIDTH,HEIGHT,base),b=pointAt(WIDTH,HEIGHT,base+1);
   return [a[0]+(b[0]-a[0])*fraction,a[1]+(b[1]-a[1])*fraction];
@@ -67,13 +68,14 @@ function draw(){
     canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
   }
   context.setTransform(ratio,0,0,ratio,0,0);context.clearRect(0,0,w,h);
-  step=Math.min(11,(w-48)/(WIDTH-1));
+  step=Math.min(341,w-48)/2/(WIDTH-1);
   const distance=offset+scrollY,left=(w-(WIDTH-1)*step)/2;
-  const position=scrollPosition(distance,step,h);
-  const worldY=40+position[1]*step;
-  // Follow only when needed at the viewport edges; never teleport the ball.
-  const margin=Math.min(70,h*.15);
-  const top=Math.max(0,Math.max(worldY-h+margin,Math.min(distance,worldY-margin)));
+  const inset=Math.min(115,h*.22);
+  const positions=BALL_LEVELS.map(level=>scrollPosition(distance,step,inset+(h-2*inset)*level));
+  // Keep the group visible without changing any ball's arc-length mapping.
+  const ys=positions.map(position=>40+position[1]*step);
+  const lower=Math.max(...ys)-h+14,upper=Math.min(...ys)-14;
+  const top=Math.max(0,Math.max(lower,Math.min(distance,upper)));
   const low=Math.floor((top-40)/step)-4,high=Math.ceil((top+h-40)/step)+4;
   const key=`${low}:${high}`;
   if(key!==cacheKey){
@@ -89,7 +91,7 @@ function draw(){
     previous=[x,y];
   }
   context.stroke();
-  if(position){
+  for(const position of positions){
     const x=left+position[0]*step,y=40+position[1]*step-top;
     context.beginPath();context.arc(x,y,6,0,Math.PI*2);
     context.fillStyle='#ff875e';context.shadowColor='#ff875e';context.shadowBlur=16;
