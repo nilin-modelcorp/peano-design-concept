@@ -61,6 +61,8 @@ let cacheKey='',points=[];
 let mode='cutoff';
 const widthControl=document.querySelector('#strip-width');
 const fineControl=document.querySelector('#fineness');
+const ballControl=document.querySelector('#show-balls');
+ballControl.addEventListener('change',schedule);
 for(const control of [widthControl,fineControl])control.addEventListener('input',()=>{
   document.querySelector('#width-value').value=`${widthControl.value} px`;
   document.querySelector('#fineness-value').value=`${2**Number(fineControl.value)} cells`;
@@ -138,7 +140,7 @@ function draw(){
     previous=point;
   }
   context.globalAlpha=1;
-  for(const position of positions){
+  for(const position of ballControl.checked ? positions : []){
     const x=left+position[0]*step,y=40+position[1]*step-top;
     context.beginPath();context.arc(x,y,6,0,Math.PI*2);
     context.fillStyle='#ff875e';context.shadowColor='#ff875e';context.shadowBlur=16;
