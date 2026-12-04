@@ -82,20 +82,31 @@ function draw(){
     points=visiblePoints(WIDTH,HEIGHT,low,high);
     cacheKey=key;
   }
-  const curveFade=context.createLinearGradient(0,0,0,h);
-  curveFade.addColorStop(0,'rgba(217,241,139,1)');
-  curveFade.addColorStop(.25,'rgba(217,241,139,0)');
-  curveFade.addColorStop(.75,'rgba(217,241,139,0)');
-  curveFade.addColorStop(1,'rgba(217,241,139,1)');
-  context.strokeStyle=curveFade;context.lineWidth=1.2;context.lineJoin='round';context.beginPath();
-  let previous;
-  for(const [x,y] of points){
-    const px=left+x*step,py=40+y*step-top;
-    if(previous&&Math.abs(previous[0]-x)+Math.abs(previous[1]-y)===1)context.lineTo(px,py);
-    else context.moveTo(px,py);
-    previous=[x,y];
+  // Fade in traversal space, with the same offsets as the five balls.
+  const startIndex=Math.max(0,(distance+inset-40)*PATH_PER_SCROLL/step);
+  const indexSpan=(h-2*inset)*PATH_PER_SCROLL/step;
+  function curveAlpha(index){
+    const t=(index-startIndex)/indexSpan;
+    if(t<.25)return Math.max(0,Math.min(1,1-4*t));
+    if(t<=.75)return 0;
+    return Math.max(0,Math.min(1,4*(t-.75)));
   }
-  context.stroke();
+  context.strokeStyle='#d9f18b';context.lineWidth=1.2;context.lineJoin='round';
+  let previous;
+  for(const point of points){
+    const [x,y,index]=point;
+    if(previous&&index===previous[2]+1){
+      context.globalAlpha=curveAlpha(index-.5);
+      if(context.globalAlpha>0){
+        context.beginPath();
+        context.moveTo(left+previous[0]*step,40+previous[1]*step-top);
+        context.lineTo(left+x*step,40+y*step-top);
+        context.stroke();
+      }
+    }
+    previous=point;
+  }
+  context.globalAlpha=1;
   for(const position of positions){
     const x=left+position[0]*step,y=40+position[1]*step-top;
     context.beginPath();context.arc(x,y,6,0,Math.PI*2);
