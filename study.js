@@ -9,19 +9,30 @@ function element(tag, attrs) {
   for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
   return node;
 }
-// The Peano L-system uses nine self-similar copies per iteration.
-function peanoPoints(depth) {
-  let word = 'X';
-  const rules = {X:'XFYFX+F+YFXFY-F-XFYFX',Y:'YFXFY-F-XFYFX+F+YFXFY'};
-  for (let i=0;i<depth;i++) word = [...word].map(c=>rules[c] || c).join('');
-  let x=0,y=0,d=0;
-  const points=[[x,y]], directions=[[0,1],[1,0],[0,-1],[-1,0]];
-  for (const c of word) {
-    if(c==='F'){x+=directions[d][0];y+=directions[d][1];points.push([x,y]);}
-    if(c==='+') d=(d+1)%4;
-    if(c==='-') d=(d+3)%4;
+// Generalized Hilbert (Gilbert) traversal, adapted from Jakub Červený.
+// BSD-2-Clause; see GILBERT-LICENSE.txt and https://github.com/jakubcerveny/gilbert.
+function rectanglePoints(width, height) {
+  const result = [];
+  function visit(x,y,ax,ay,bx,by) {
+    const w=Math.abs(ax+ay), h=Math.abs(bx+by);
+    const dx=Math.sign(ax),dy=Math.sign(ay),ex=Math.sign(bx),ey=Math.sign(by);
+    if(h===1){for(let i=0;i<w;i++)result.push([x+i*dx,y+i*dy]);return;}
+    if(w===1){for(let i=0;i<h;i++)result.push([x+i*ex,y+i*ey]);return;}
+    let a=Math.floor(ax/2),b=Math.floor(ay/2),c=Math.floor(bx/2),d=Math.floor(by/2);
+    if(2*w>3*h){
+      if(Math.abs(a+b)%2 && w>2){a+=dx;b+=dy;}
+      visit(x,y,a,b,bx,by);
+      visit(x+a,y+b,ax-a,ay-b,bx,by);
+    }else{
+      if(Math.abs(c+d)%2 && h>2){c+=ex;d+=ey;}
+      visit(x,y,c,d,a,b);
+      visit(x+c,y+d,ax,ay,bx-c,by-d);
+      visit(x+ax-dx+c-ex,y+ay-dy+d-ey,-c,-d,-(ax-a),-(ay-b));
+    }
   }
-  return points;
+  if(width>=height)visit(0,0,width,0,0,height);
+  else visit(0,0,0,height,width,0);
+  return result;
 }
 function render() {
   animations.forEach(a=>a.cancel()); animations=[];
@@ -30,11 +41,11 @@ function render() {
   output.value=depth;
   document.querySelector('#art-order').textContent=`${isPeano?'ORDER':'ITERATION'} ${depth}`;
   if(isPeano){
-    const points=peanoPoints(depth);
-    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
-    const minX=Math.min(...xs),minY=Math.min(...ys);
-    const scale=820/(3**depth-1);
-    const path=element('path',{d:points.map(([x,y],i)=>`${i?'L':'M'}${40+(x-minX)*scale},${40+(y-minY)*scale}`).join(' ')});
+    const width=2**(depth+2),height=width*3-4;
+    const points=rectanglePoints(width,height);
+    const scale=Math.min(340/(width-1),1040/(height-1));
+    const left=(400-(width-1)*scale)/2,top=(1100-(height-1)*scale)/2;
+    const path=element('path',{d:points.map(([x,y],i)=>`${i?'L':'M'}${left+x*scale},${top+y*scale}`).join(' ')});
     svg.append(path);
     document.querySelector('#count').textContent=points.length.toLocaleString();
   }else{
