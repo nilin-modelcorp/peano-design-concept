@@ -91,8 +91,9 @@ function draw(){
   tile.width=Math.round(stripWidth*ratio);tile.height=Math.round(h*ratio);
   context.setTransform(ratio,0,0,ratio,0,0);
   screen.setTransform(ratio,0,0,ratio,0,0);screen.clearRect(0,0,w,h);
-  step=(stripWidth-16)/(WIDTH-1);
-  const distance=offset+scrollY,left=8;
+  // Half a cell on each edge gives adjacent strips one full grid-step gap.
+  step=stripWidth/WIDTH;
+  const distance=offset+scrollY,left=step/2;
   const inset=Math.min(115,h*.22);
   const positions=BALL_LEVELS.map(level=>scrollPosition(distance,step,inset+(h-2*inset)*level));
   // Keep the group visible without changing any ball's arc-length mapping.
