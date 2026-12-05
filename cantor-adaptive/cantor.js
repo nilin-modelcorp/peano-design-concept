@@ -4,9 +4,9 @@ if(!gl)throw new Error('This visualization requires WebGL.');
 const vertex=`attribute vec2 position;void main(){gl_Position=vec4(position,0.,1.);}`;
 const fragment=`precision highp float;
 uniform vec2 resolution;
-uniform float pixelRatio,scrollOffset,opacity;
+uniform float pixelRatio,scrollOffset,opacity,axisMix;
 uniform vec3 background,ink;
-uniform int mode,continuous,combineOr;
+uniform int mode,continuous;
 float density(vec2 p){
  float hx=1.-abs(2.*p.x-1.),hy=1.-abs(2.*p.y-1.);
  if(mode==0)return p.y;
@@ -39,7 +39,7 @@ void main(){
    p=vec2(p.x<.5?p.x/side:(p.x-(1.-side))/side,p.y<.5?p.y/side:(p.y-(1.-side))/side);
    cellPixels*=side;
  }
- float mask=combineOr==1?max(coverage.x,coverage.y):coverage.x*coverage.y;
+ float mask=mix(coverage.x*coverage.y,max(coverage.x,coverage.y),axisMix);
  gl_FragColor=vec4(mix(background,ink,mask*opacity),1.);
 }`;
 function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
@@ -47,9 +47,11 @@ const program=gl.createProgram();const vs=shader(gl.VERTEX_SHADER,vertex),fs=sha
 gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);gl.useProgram(program);
 const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
 const position=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','ink','mode','continuous','combineOr'].map(name=>[name,gl.getUniformLocation(program,name)]));
+const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','ink','mode','continuous','axisMix'].map(name=>[name,gl.getUniformLocation(program,name)]));
 const modes=['bottom','top','height-middle','top-bottom','width-middle','left-right','center','edges'];
-let mode=0,continuous=1,combineOr=1,pending=0;
+let mode=0,continuous=1,combination='mix',pending=0;
+const mixControl=document.querySelector('#axis-blend');
+const mixPanel=document.querySelector('.axis-blend');
 const bg=document.querySelector('#background-color'),color=document.querySelector('#line-color'),alpha=document.querySelector('#line-opacity');
 function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);}
 function draw(){
@@ -59,7 +61,7 @@ function draw(){
  const extent=document.querySelector('#extent'),size=`${w*16}px`;if(extent.style.height!==size)extent.style.height=size;
  gl.uniform2f(uniforms.resolution,width,height);gl.uniform1f(uniforms.pixelRatio,ratio);gl.uniform1f(uniforms.scrollOffset,scrollY);
  gl.uniform1f(uniforms.opacity,Number(alpha.value)/100);gl.uniform3fv(uniforms.background,rgb(bg.value));gl.uniform3fv(uniforms.ink,rgb(color.value));
- gl.uniform1i(uniforms.combineOr,combineOr);gl.uniform1i(uniforms.mode,mode);gl.uniform1i(uniforms.continuous,continuous);gl.drawArrays(gl.TRIANGLES,0,6);
+ gl.uniform1f(uniforms.axisMix,combination==='mix'?Number(mixControl.value)/100:combination==='or'?1:0);gl.uniform1i(uniforms.mode,mode);gl.uniform1i(uniforms.continuous,continuous);gl.drawArrays(gl.TRIANGLES,0,6);
 }
 function schedule(){if(!pending&&!document.hidden)pending=requestAnimationFrame(draw);}
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
@@ -67,7 +69,8 @@ for(const button of modeButtons)button.addEventListener('click',()=>{mode=modes.
 const interpolationButtons=[...document.querySelectorAll('[data-interpolation]')];
 for(const button of interpolationButtons)button.addEventListener('click',()=>{continuous=button.dataset.interpolation==='continuous'?1:0;interpolationButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));schedule();});
 const combineButtons=[...document.querySelectorAll('[data-combine]')];
-for(const button of combineButtons)button.addEventListener('click',()=>{combineOr=button.dataset.combine==='or'?1:0;combineButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));schedule();});
+for(const button of combineButtons)button.addEventListener('click',()=>{combination=button.dataset.combine;mixPanel.hidden=combination!=='mix';combineButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));schedule();});
+mixControl.addEventListener('input',()=>{document.querySelector('#axis-blend-value').value=`${mixControl.value}% OR`;schedule();});
 for(const input of [bg,color,alpha])input.addEventListener('input',()=>{document.querySelector('#opacity-value').value=`${alpha.value}%`;schedule();});
 for(const button of document.querySelectorAll('[data-jump]'))button.addEventListener('click',()=>scrollTo(0,Math.max(0,innerWidth*16-innerHeight)*Number(button.dataset.jump)));
 addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);document.addEventListener('visibilitychange',()=>{if(document.hidden&&pending){cancelAnimationFrame(pending);pending=0;}else schedule();});
