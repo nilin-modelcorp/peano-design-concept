@@ -3,6 +3,16 @@ const canvas=document.querySelector('#adaptive-curve'),context=canvas.getContext
 const extent=document.querySelector('#extent');
 const buttons=[...document.querySelectorAll('[data-mode]')];
 const W=1024,H=16384;
+const backgroundControl=document.querySelector('#background-color');
+const lineControl=document.querySelector('#line-color');
+const opacityControl=document.querySelector('#line-opacity');
+backgroundControl.addEventListener('input',()=>{
+  document.documentElement.style.backgroundColor=backgroundControl.value;
+});
+for(const control of [lineControl,opacityControl])control.addEventListener('input',()=>{
+  document.querySelector('#opacity-value').value=`${opacityControl.value}%`;
+  schedule();
+});
 let mode='bottom',interpolation='continuous',scale=1,pending=0;
 const interpolationButtons=[...document.querySelectorAll('[data-interpolation]')];
 for(const button of interpolationButtons)button.addEventListener('click',()=>{
@@ -23,7 +33,10 @@ function draw(){
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   }
   context.setTransform(dpr,0,0,dpr,0,0);context.clearRect(0,0,w,h);
-  context.strokeStyle='#d9f18b';context.lineWidth=1.1;context.lineJoin='round';context.lineCap='round';
+  const lineOpacity=Number(opacityControl.value)/100;
+  context.globalAlpha=lineOpacity;
+  if(lineOpacity===0)return;
+  context.strokeStyle=lineControl.value;context.lineWidth=1.1;context.lineJoin='round';context.lineCap='round';
   const low=scrollY/scale-2,high=(scrollY+h)/scale+2;
   if(interpolation==='continuous'){
     const points=morphCurve(mode,W,H,{top:scrollY/scale,height:h/scale});
@@ -70,7 +83,7 @@ function draw(){
       batches[bucket].lineTo(b[0]*scale,b[1]*scale-scrollY);
       used.add(bucket);
     }
-    for(const bucket of used){context.globalAlpha=bucket/64;context.stroke(batches[bucket]);}
+    for(const bucket of used){context.globalAlpha=lineOpacity*bucket/64;context.stroke(batches[bucket]);}
   }
   context.globalAlpha=1;
   context.globalCompositeOperation='source-over';
