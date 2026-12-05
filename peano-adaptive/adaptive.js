@@ -1,4 +1,4 @@
-import {buildCurve,density,morphCurve,simplifyPolyline} from './geometry.mjs';
+import {subdivisionLayers,density,morphCurve,simplifyPolyline} from './geometry.mjs';
 const canvas=document.querySelector('#adaptive-curve'),context=canvas.getContext('2d');
 const extent=document.querySelector('#extent');
 const buttons=[...document.querySelectorAll('[data-mode]')];
@@ -17,7 +17,8 @@ function draw(){
   pending=0;
   const dpr=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;
   scale=w/W;
-  extent.style.height=`${H*scale}px`;
+  const contentHeight=`${H*scale}px`;
+  if(extent.style.height!==contentHeight)extent.style.height=contentHeight;
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   }
@@ -38,6 +39,7 @@ function draw(){
     }
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i];
+      if(!a||!b){if(segment.length)flush();continue;}
       if(Math.max(a[1],b[1])<low||Math.min(a[1],b[1])>high){if(segment.length)flush();continue;}
       if(!segment.length)segment.push(a);
       segment.push(b);
@@ -49,9 +51,10 @@ function draw(){
   // Blend adjacent integer subdivision levels using the fractional local
   // level. Additive premultiplied alpha preserves shared line brightness.
   context.globalCompositeOperation='lighter';
+  const layers=subdivisionLayers(W,H,{top:scrollY/scale,height:h/scale});
   for(let level=0;level<=3;level++){
-    const {points}=buildCurve(mode,W,H,{top:scrollY/scale,height:h/scale,level});
-    const batches=Array.from({length:65},()=>new Path2D());
+    const {points}=layers[level];
+    const batches=new Array(65);
     const used=new Set();
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i];
@@ -62,6 +65,7 @@ function draw(){
       const alpha=Math.max(0,1-Math.abs(fractionalLevel-level));
       const bucket=Math.round(alpha*64);
       if(!bucket)continue;
+      if(!batches[bucket])batches[bucket]=new Path2D();
       batches[bucket].moveTo(a[0]*scale,a[1]*scale-scrollY);
       batches[bucket].lineTo(b[0]*scale,b[1]*scale-scrollY);
       used.add(bucket);
@@ -71,7 +75,11 @@ function draw(){
   context.globalAlpha=1;
   context.globalCompositeOperation='source-over';
 }
-function schedule(){if(!pending)pending=requestAnimationFrame(draw);}
+function schedule(){if(!pending&&!document.hidden)pending=requestAnimationFrame(draw);}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&pending){cancelAnimationFrame(pending);pending=0;}
+  else if(!document.hidden)schedule();
+});
 for(const button of buttons)button.addEventListener('click',()=>{
   mode=button.dataset.mode;
   buttons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));

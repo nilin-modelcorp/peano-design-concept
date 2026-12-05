@@ -61,12 +61,17 @@ export function buildCurve(mode,width=1024,height=16384,viewport={top:0,height})
   return {points,leaves};
 }
 
-// Match levels by traversal progress, not by nearest spatial position. Every
-// level is sampled on the union of its vertex parameters, preserving corners
-// at integer levels and a continuous correspondence between those levels.
-export function morphCurve(mode,width,height,viewport){
-  const layers=Array.from({length:4},(_,level)=>{
-    const {leaves}=buildCurve(mode,width,height,{...viewport,level});
+// One bounded cache, shared by both renderers. Quantized viewport bounds
+// provide overscan so normal scrolling reuses geometry and correspondences.
+let preparedCache=null;
+function prepare(width,height,viewport){
+  const block=256;
+  const top=Math.max(0,Math.floor(viewport.top/block)*block-block);
+  const bottom=Math.min(height,Math.ceil((viewport.top+viewport.height)/block)*block+block);
+  const key=`${width}:${height}:${top}:${bottom}`;
+  if(preparedCache?.key===key)return preparedCache;
+  const curves=Array.from({length:4},(_,level)=>buildCurve('bottom',width,height,{top,height:bottom-top,level}));
+  const layers=curves.map(({leaves})=>{
     let progress=0;
     return leaves.map(leaf=>{
       const area=(leaf.right-leaf.left)*(leaf.bottom-leaf.top);
@@ -76,34 +81,60 @@ export function morphCurve(mode,width,height,viewport){
   });
   const parameters=[...new Set(layers.flatMap(layer=>layer.map(p=>p.t)))].sort((a,b)=>a-b);
   const cursors=[0,0,0,0];
-  function sample(level,t){
-    const layer=layers[level];
-    while(cursors[level]<layer.length-2&&layer[cursors[level]+1].t<t)cursors[level]++;
-    const a=layer[cursors[level]],b=layer[Math.min(cursors[level]+1,layer.length-1)];
-    const fraction=b.t===a.t?0:Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t)));
-    return [a.x+(b.x-a.x)*fraction,a.y+(b.y-a.y)*fraction];
+  const samples=new Float64Array(parameters.length*8);
+  const minY=new Float64Array(parameters.length),maxY=new Float64Array(parameters.length);
+  for(let i=0;i<parameters.length;i++){
+    const t=parameters[i];let low=Infinity,high=-Infinity;
+    for(let level=0;level<4;level++){
+      const layer=layers[level];
+      while(cursors[level]<layer.length-2&&layer[cursors[level]+1].t<t)cursors[level]++;
+      const a=layer[cursors[level]],b=layer[Math.min(cursors[level]+1,layer.length-1)];
+      const fraction=b.t===a.t?0:Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t)));
+      const offset=i*8+level*2;
+      samples[offset]=a.x+(b.x-a.x)*fraction;
+      const y=a.y+(b.y-a.y)*fraction;
+      samples[offset+1]=y;low=Math.min(low,y);high=Math.max(high,y);
+    }
+    minY[i]=low;maxY[i]=high;
   }
-  return parameters.map(t=>{
-    const positions=layers.map((_,level)=>sample(level,t));
-    function blend(r){
-      const coarse=Math.floor(r),fine=Math.min(3,coarse+1),fraction=r-coarse;
-      return positions[coarse].map((value,axis)=>value+(positions[fine][axis]-value)*fraction);
+  preparedCache={key,curves,samples,minY,maxY,count:parameters.length};
+  return preparedCache;
+}
+export function subdivisionLayers(width,height,viewport){
+  return prepare(width,height,viewport).curves;
+}
+
+// Continuous correspondence between levels, precomputed only when the
+// overscan region changes. The hot loop has no per-iteration array allocations.
+export function morphCurve(mode,width,height,viewport){
+  const {samples,minY,maxY,count}=prepare(width,height,viewport);
+  const points=[];
+  const low=viewport.top-64,high=viewport.top+viewport.height+64;
+  let inRun=false;
+  for(let i=0;i<count;i++){
+    const offset=i*8;
+    if(maxY[i]<low||minY[i]>high){
+      // null breaks prevent connecting across culled parts of the traversal.
+      if(inRun){points.push(null);inRun=false;}
+      continue;
     }
-    if(viewport.morphLevel!==undefined)return blend(viewport.morphLevel);
-    function localLevel(point){
-      const y=Math.max(0,Math.min(1,(point[1]-viewport.top)/viewport.height));
-      return 3*density(mode,point[0]/width,y);
-    }
-    // Evaluate the density on the actual morphed geometry. Sampling the
-    // invisible finest-level zigzags here made otherwise straight edges wobble.
-    let r=localLevel(positions[0]);
+    inRun=true;
+    let x=samples[offset],y=samples[offset+1];
+    let r=viewport.morphLevel ?? 3*density(mode,x/width,Math.max(0,Math.min(1,(y-viewport.top)/viewport.height)));
     for(let iteration=0;iteration<24;iteration++){
-      const next=localLevel(blend(r));
-      if(Math.abs(next-r)<1e-8){r=next;break;}
+      const coarse=Math.floor(r),fine=Math.min(3,coarse+1),fraction=r-coarse;
+      const a=offset+coarse*2,b=offset+fine*2;
+      x=samples[a]+(samples[b]-samples[a])*fraction;
+      y=samples[a+1]+(samples[b+1]-samples[a+1])*fraction;
+      if(viewport.morphLevel!==undefined)break;
+      const next=3*density(mode,x/width,Math.max(0,Math.min(1,(y-viewport.top)/viewport.height)));
+      // 1e-6 subdivision error is far below the renderer's pixel tolerance.
+      if(Math.abs(next-r)<1e-6)break;
       r=(r+next)/2;
     }
-    return blend(r);
-  });
+    points.push([x,y]);
+  }
+  return points;
 }
 
 // Remove only screen-subpixel bends; keep visible turns and endpoints.
