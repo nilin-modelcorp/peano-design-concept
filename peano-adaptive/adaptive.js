@@ -1,9 +1,9 @@
-import {buildCurve} from './geometry.mjs';
+import {buildCurve,density} from './geometry.mjs';
 const canvas=document.querySelector('#adaptive-curve'),context=canvas.getContext('2d');
 const extent=document.querySelector('#extent');
 const buttons=[...document.querySelectorAll('[data-mode]')];
 const W=1024,H=16384;
-let mode='bottom',points=[],scale=1,pending=0;
+let mode='bottom',scale=1,pending=0;
 function rebuild(){
   schedule();
 }
@@ -12,22 +12,36 @@ function draw(){
   const dpr=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;
   scale=w/W;
   extent.style.height=`${H*scale}px`;
-  points=buildCurve(mode,W,H,{top:scrollY/scale,height:h/scale}).points;
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   }
   context.setTransform(dpr,0,0,dpr,0,0);context.clearRect(0,0,w,h);
   context.strokeStyle='#d9f18b';context.lineWidth=1.1;context.lineJoin='round';context.lineCap='round';
   const low=scrollY/scale-2,high=(scrollY+h)/scale+2;
-  context.beginPath();
-  let connected=false;
-  for(let i=1;i<points.length;i++){
-    const a=points[i-1],b=points[i];
-    if(Math.max(a[1],b[1])<low||Math.min(a[1],b[1])>high){connected=false;continue;}
-    if(!connected)context.moveTo(a[0]*scale,a[1]*scale-scrollY);
-    context.lineTo(b[0]*scale,b[1]*scale-scrollY);connected=true;
+  // Blend adjacent integer subdivision levels using the fractional local
+  // level. Additive premultiplied alpha preserves shared line brightness.
+  context.globalCompositeOperation='lighter';
+  for(let level=0;level<=3;level++){
+    const {points}=buildCurve(mode,W,H,{top:scrollY/scale,height:h/scale,level});
+    const batches=Array.from({length:65},()=>new Path2D());
+    const used=new Set();
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i];
+      if((a[0]===b[0]&&a[1]===b[1])||Math.max(a[1],b[1])<low||Math.min(a[1],b[1])>high)continue;
+      const x=(a[0]+b[0])/(2*W);
+      const y=Math.max(0,Math.min(1,((a[1]+b[1])*scale/2-scrollY)/h));
+      const fractionalLevel=3*density(mode,x,y);
+      const alpha=Math.max(0,1-Math.abs(fractionalLevel-level));
+      const bucket=Math.round(alpha*64);
+      if(!bucket)continue;
+      batches[bucket].moveTo(a[0]*scale,a[1]*scale-scrollY);
+      batches[bucket].lineTo(b[0]*scale,b[1]*scale-scrollY);
+      used.add(bucket);
+    }
+    for(const bucket of used){context.globalAlpha=bucket/64;context.stroke(batches[bucket]);}
   }
-  context.stroke();
+  context.globalAlpha=1;
+  context.globalCompositeOperation='source-over';
 }
 function schedule(){if(!pending)pending=requestAnimationFrame(draw);}
 for(const button of buttons)button.addEventListener('click',()=>{

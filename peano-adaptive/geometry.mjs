@@ -29,7 +29,8 @@ export function buildCurve(mode,width=1024,height=16384,viewport={top:0,height})
     // Only visible regions need fine geometry. Keep the offscreen traversal
     // connected but coarse, including a one-cell buffer at either edge.
     const visible=bottom>=viewport.top-64&&top<=viewport.top+viewport.height+64;
-    const target=visible?64*2**(-3*density(mode,cx/width,screenY)):64;
+    const refinement=viewport.level ?? 3*density(mode,cx/width,screenY);
+    const target=visible?64*2**(-refinement):64;
     if(Math.max(w,h)<=target){leaves.push({left,top,right,bottom,cx,cy});return;}
     let a=Math.floor(ax/2),b=Math.floor(ay/2),c=Math.floor(bx/2),d=Math.floor(by/2);
     if(2*w>3*h){
