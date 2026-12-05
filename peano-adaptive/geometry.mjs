@@ -85,10 +85,42 @@ export function morphCurve(mode,width,height,viewport){
   }
   return parameters.map(t=>{
     const positions=layers.map((_,level)=>sample(level,t));
-    const reference=positions[3];
-    const y=Math.max(0,Math.min(1,(reference[1]-viewport.top)/viewport.height));
-    const r=viewport.morphLevel ?? 3*density(mode,reference[0]/width,y);
-    const coarse=Math.floor(r),fine=Math.min(3,coarse+1),fraction=r-coarse;
-    return positions[coarse].map((value,axis)=>value+(positions[fine][axis]-value)*fraction);
+    function blend(r){
+      const coarse=Math.floor(r),fine=Math.min(3,coarse+1),fraction=r-coarse;
+      return positions[coarse].map((value,axis)=>value+(positions[fine][axis]-value)*fraction);
+    }
+    if(viewport.morphLevel!==undefined)return blend(viewport.morphLevel);
+    function localLevel(point){
+      const y=Math.max(0,Math.min(1,(point[1]-viewport.top)/viewport.height));
+      return 3*density(mode,point[0]/width,y);
+    }
+    // Evaluate the density on the actual morphed geometry. Sampling the
+    // invisible finest-level zigzags here made otherwise straight edges wobble.
+    let r=localLevel(positions[0]);
+    for(let iteration=0;iteration<24;iteration++){
+      const next=localLevel(blend(r));
+      if(Math.abs(next-r)<1e-8){r=next;break;}
+      r=(r+next)/2;
+    }
+    return blend(r);
   });
+}
+
+// Remove only screen-subpixel bends; keep visible turns and endpoints.
+export function simplifyPolyline(points,tolerance){
+  if(points.length<3)return points;
+  const keep=new Uint8Array(points.length);keep[0]=keep[points.length-1]=1;
+  const stack=[[0,points.length-1]],limit=tolerance*tolerance;
+  while(stack.length){
+    const [first,last]=stack.pop(),a=points[first],b=points[last];
+    const dx=b[0]-a[0],dy=b[1]-a[1],length=dx*dx+dy*dy;
+    let greatest=limit,index=-1;
+    for(let i=first+1;i<last;i++){
+      const p=points[i],t=length?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/length)):0;
+      const distance=(p[0]-a[0]-t*dx)**2+(p[1]-a[1]-t*dy)**2;
+      if(distance>greatest){greatest=distance;index=i;}
+    }
+    if(index!==-1){keep[index]=1;stack.push([first,index],[index,last]);}
+  }
+  return points.filter((_,i)=>keep[i]);
 }

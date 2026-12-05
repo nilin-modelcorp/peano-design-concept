@@ -1,4 +1,4 @@
-import {buildCurve,density,morphCurve} from './geometry.mjs';
+import {buildCurve,density,morphCurve,simplifyPolyline} from './geometry.mjs';
 const canvas=document.querySelector('#adaptive-curve'),context=canvas.getContext('2d');
 const extent=document.querySelector('#extent');
 const buttons=[...document.querySelectorAll('[data-mode]')];
@@ -27,13 +27,22 @@ function draw(){
   if(interpolation==='continuous'){
     const points=morphCurve(mode,W,H,{top:scrollY/scale,height:h/scale});
     context.beginPath();
-    let connected=false;
+    let segment=[];
+    function flush(){
+      const clean=simplifyPolyline(segment,.65/scale);
+      if(clean.length){
+        context.moveTo(clean[0][0]*scale,clean[0][1]*scale-scrollY);
+        for(let i=1;i<clean.length;i++)context.lineTo(clean[i][0]*scale,clean[i][1]*scale-scrollY);
+      }
+      segment=[];
+    }
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i];
-      if(Math.max(a[1],b[1])<low||Math.min(a[1],b[1])>high){connected=false;continue;}
-      if(!connected)context.moveTo(a[0]*scale,a[1]*scale-scrollY);
-      context.lineTo(b[0]*scale,b[1]*scale-scrollY);connected=true;
+      if(Math.max(a[1],b[1])<low||Math.min(a[1],b[1])>high){if(segment.length)flush();continue;}
+      if(!segment.length)segment.push(a);
+      segment.push(b);
     }
+    flush();
     context.stroke();
     return;
   }
