@@ -60,3 +60,35 @@ export function buildCurve(mode,width=1024,height=16384,viewport={top:0,height})
   }
   return {points,leaves};
 }
+
+// Match levels by traversal progress, not by nearest spatial position. Every
+// level is sampled on the union of its vertex parameters, preserving corners
+// at integer levels and a continuous correspondence between those levels.
+export function morphCurve(mode,width,height,viewport){
+  const layers=Array.from({length:4},(_,level)=>{
+    const {leaves}=buildCurve(mode,width,height,{...viewport,level});
+    let progress=0;
+    return leaves.map(leaf=>{
+      const area=(leaf.right-leaf.left)*(leaf.bottom-leaf.top);
+      const vertex={t:progress+area/2,x:leaf.cx,y:leaf.cy};
+      progress+=area;return vertex;
+    });
+  });
+  const parameters=[...new Set(layers.flatMap(layer=>layer.map(p=>p.t)))].sort((a,b)=>a-b);
+  const cursors=[0,0,0,0];
+  function sample(level,t){
+    const layer=layers[level];
+    while(cursors[level]<layer.length-2&&layer[cursors[level]+1].t<t)cursors[level]++;
+    const a=layer[cursors[level]],b=layer[Math.min(cursors[level]+1,layer.length-1)];
+    const fraction=b.t===a.t?0:Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t)));
+    return [a.x+(b.x-a.x)*fraction,a.y+(b.y-a.y)*fraction];
+  }
+  return parameters.map(t=>{
+    const positions=layers.map((_,level)=>sample(level,t));
+    const reference=positions[3];
+    const y=Math.max(0,Math.min(1,(reference[1]-viewport.top)/viewport.height));
+    const r=viewport.morphLevel ?? 3*density(mode,reference[0]/width,y);
+    const coarse=Math.floor(r),fine=Math.min(3,coarse+1),fraction=r-coarse;
+    return positions[coarse].map((value,axis)=>value+(positions[fine][axis]-value)*fraction);
+  });
+}

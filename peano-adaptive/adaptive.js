@@ -1,9 +1,15 @@
-import {buildCurve,density} from './geometry.mjs';
+import {buildCurve,density,morphCurve} from './geometry.mjs';
 const canvas=document.querySelector('#adaptive-curve'),context=canvas.getContext('2d');
 const extent=document.querySelector('#extent');
 const buttons=[...document.querySelectorAll('[data-mode]')];
 const W=1024,H=16384;
-let mode='bottom',scale=1,pending=0;
+let mode='bottom',interpolation='continuous',scale=1,pending=0;
+const interpolationButtons=[...document.querySelectorAll('[data-interpolation]')];
+for(const button of interpolationButtons)button.addEventListener('click',()=>{
+  interpolation=button.dataset.interpolation;
+  interpolationButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  schedule();
+});
 function rebuild(){
   schedule();
 }
@@ -18,6 +24,19 @@ function draw(){
   context.setTransform(dpr,0,0,dpr,0,0);context.clearRect(0,0,w,h);
   context.strokeStyle='#d9f18b';context.lineWidth=1.1;context.lineJoin='round';context.lineCap='round';
   const low=scrollY/scale-2,high=(scrollY+h)/scale+2;
+  if(interpolation==='continuous'){
+    const points=morphCurve(mode,W,H,{top:scrollY/scale,height:h/scale});
+    context.beginPath();
+    let connected=false;
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i];
+      if(Math.max(a[1],b[1])<low||Math.min(a[1],b[1])>high){connected=false;continue;}
+      if(!connected)context.moveTo(a[0]*scale,a[1]*scale-scrollY);
+      context.lineTo(b[0]*scale,b[1]*scale-scrollY);connected=true;
+    }
+    context.stroke();
+    return;
+  }
   // Blend adjacent integer subdivision levels using the fractional local
   // level. Additive premultiplied alpha preserves shared line brightness.
   context.globalCompositeOperation='lighter';
