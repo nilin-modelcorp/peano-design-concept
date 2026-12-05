@@ -10,8 +10,8 @@ export function density(mode,x,y){
     case 'top-bottom':return 1-hy;
     case 'width-middle':return hx;
     case 'left-right':return 1-hx;
-    case 'center':return hx*hy;
-    case 'edges':return 1-hx*hy;
+    case 'center':return Math.min(hx,hy);
+    case 'edges':return 1-Math.min(hx,hy);
     default:throw Error('Unknown density mode');
   }
 }
