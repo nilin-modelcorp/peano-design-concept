@@ -15,7 +15,7 @@ export function density(mode,x,y){
     default:throw Error('Unknown density mode');
   }
 }
-export function buildCurve(mode,width=1024,height=16384){
+export function buildCurve(mode,width=1024,height=16384,viewport={top:0,height}){
   const leaves=[];
   function visit(x,y,ax,ay,bx,by){
     const w=Math.abs(ax+ay),h=Math.abs(bx+by);
@@ -25,7 +25,11 @@ export function buildCurve(mode,width=1024,height=16384){
     const right=Math.max(x,farX)+1,bottom=Math.max(y,farY)+1;
     const cx=(left+right)/2,cy=(top+bottom)/2;
     // Refinement changes recursively in powers of two; physical cells stay square.
-    const target=64*2**(-3*density(mode,cx/width,cy/height));
+    const screenY=Math.max(0,Math.min(1,(cy-viewport.top)/viewport.height));
+    // Only visible regions need fine geometry. Keep the offscreen traversal
+    // connected but coarse, including a one-cell buffer at either edge.
+    const visible=bottom>=viewport.top-64&&top<=viewport.top+viewport.height+64;
+    const target=visible?64*2**(-3*density(mode,cx/width,screenY)):64;
     if(Math.max(w,h)<=target){leaves.push({left,top,right,bottom,cx,cy});return;}
     let a=Math.floor(ax/2),b=Math.floor(ay/2),c=Math.floor(bx/2),d=Math.floor(by/2);
     if(2*w>3*h){

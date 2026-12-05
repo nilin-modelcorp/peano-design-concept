@@ -5,7 +5,6 @@ const buttons=[...document.querySelectorAll('[data-mode]')];
 const W=1024,H=16384;
 let mode='bottom',points=[],scale=1,pending=0;
 function rebuild(){
-  points=buildCurve(mode,W,H).points;
   schedule();
 }
 function draw(){
@@ -13,6 +12,7 @@ function draw(){
   const dpr=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;
   scale=w/W;
   extent.style.height=`${H*scale}px`;
+  points=buildCurve(mode,W,H,{top:scrollY/scale,height:h/scale}).points;
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   }
