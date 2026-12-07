@@ -42,3 +42,5 @@ Cantor perspective converges at the horizontal center, 12% down the viewport. It
 Both patterns offer a Middle fade slider (0–100%, default 0%) toward the background in the middle using the same quarter-ramp/flat-middle profile, honoring ramp sizing. Height modes use the vertical profile, width modes the horizontal one, and 2D modes the rectangular center profile. The fade always targets the middle, including edge-fineness modes.
 
 Peano defaults to Curve length fade positioning, restoring the old scroll-driven traversal fade. It uses stable arc progress on the finest uniform reference curve, shared across subdivision levels, so changing geometry does not reset the fade. Window positioning retains the spatial middle fade. Strength defaults to zero in both.
+
+Peano Curve length mode colors traversal progress with an editable 1–4 color palette (default two colors), interpolated in palette order and driven only by scrolling. Window mode retains the separate Middle fade control. Both Alpha and Continuous rendering support the palette.
