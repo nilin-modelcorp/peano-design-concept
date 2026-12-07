@@ -4,7 +4,7 @@ if(!gl)throw new Error('This visualization requires WebGL.');
 const vertex=`attribute vec2 position;void main(){gl_Position=vec4(position,0.,1.);}`;
 const fragment=`precision highp float;
 uniform vec2 resolution;
-uniform float pixelRatio,scrollOffset,opacity,axisMix;
+uniform float pixelRatio,scrollOffset,opacity,axisMix,blocks;
 uniform vec3 background,ink;
 uniform int mode,continuous;
 float density(vec2 p){
@@ -28,15 +28,19 @@ void main(){
  for(int i=0;i<5;i++){
    float amount=clamp(depth-float(i),0.,1.);
    if(amount<=0.)break;
-   float gap=continuous==1?amount/9.:1./9.;
-   float side=(1.-gap)*.5;
-   vec2 distance=abs(p-vec2(.5))-vec2(gap*.5);
+   // Keep a 4:1 block-to-gap ratio at every integer depth.
+   float gap=(continuous==1?amount:1.)/(5.*blocks-1.);
+   float side=(1.-(blocks-1.)*gap)/blocks;
+   float pitch=side+gap;
+   vec2 gapIndex=clamp(floor((p-vec2(side+gap*.5))/pitch+.5),vec2(0.),vec2(blocks-2.));
+   vec2 distance=abs(p-(vec2(side+gap*.5)+gapIndex*pitch))-vec2(gap*.5);
    float aa=.7/max(cellPixels,1.);
    vec2 survives=smoothstep(vec2(-aa),vec2(aa),distance);
    if(continuous==1)coverage*=survives;
    else coverage*=mix(vec2(1.),survives,amount);
    if(max(coverage.x,coverage.y)<.001)break;
-   p=vec2(p.x<.5?p.x/side:(p.x-(1.-side))/side,p.y<.5?p.y/side:(p.y-(1.-side))/side);
+   vec2 blockIndex=clamp(floor((p+vec2(gap*.5))/pitch),vec2(0.),vec2(blocks-1.));
+   p=(p-blockIndex*pitch)/side;
    cellPixels*=side;
  }
  float mask=mix(coverage.x*coverage.y,max(coverage.x,coverage.y),axisMix);
@@ -47,9 +51,10 @@ const program=gl.createProgram();const vs=shader(gl.VERTEX_SHADER,vertex),fs=sha
 gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);gl.useProgram(program);
 const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
 const position=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','ink','mode','continuous','axisMix'].map(name=>[name,gl.getUniformLocation(program,name)]));
+const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','ink','mode','continuous','axisMix','blocks'].map(name=>[name,gl.getUniformLocation(program,name)]));
 const modes=['bottom','top','height-middle','top-bottom','width-middle','left-right','center','edges'];
 let mode=0,continuous=1,combination='mix',pending=0;
+const blockControl=document.querySelector('#block-count');
 const mixControl=document.querySelector('#axis-blend');
 const mixPanel=document.querySelector('.axis-blend');
 const bg=document.querySelector('#background-color'),color=document.querySelector('#line-color'),alpha=document.querySelector('#line-opacity');
@@ -60,6 +65,7 @@ function draw(){
  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);}
  const extent=document.querySelector('#extent'),size=`${w*16}px`;if(extent.style.height!==size)extent.style.height=size;
  gl.uniform2f(uniforms.resolution,width,height);gl.uniform1f(uniforms.pixelRatio,ratio);gl.uniform1f(uniforms.scrollOffset,scrollY);
+ gl.uniform1f(uniforms.blocks,Number(blockControl.value));
  gl.uniform1f(uniforms.opacity,Number(alpha.value)/100);gl.uniform3fv(uniforms.background,rgb(bg.value));gl.uniform3fv(uniforms.ink,rgb(color.value));
  gl.uniform1f(uniforms.axisMix,combination==='mix'?Number(mixControl.value)/100:combination==='or'?1:0);gl.uniform1i(uniforms.mode,mode);gl.uniform1i(uniforms.continuous,continuous);gl.drawArrays(gl.TRIANGLES,0,6);
 }
@@ -70,6 +76,7 @@ const interpolationButtons=[...document.querySelectorAll('[data-interpolation]')
 for(const button of interpolationButtons)button.addEventListener('click',()=>{continuous=button.dataset.interpolation==='continuous'?1:0;interpolationButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));schedule();});
 const combineButtons=[...document.querySelectorAll('[data-combine]')];
 for(const button of combineButtons)button.addEventListener('click',()=>{combination=button.dataset.combine;mixPanel.hidden=combination!=='mix';combineButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));schedule();});
+blockControl.addEventListener('input',()=>{document.querySelector('#block-count-value').value=blockControl.value;schedule();});
 mixControl.addEventListener('input',()=>{document.querySelector('#axis-blend-value').value=`${mixControl.value}% OR`;schedule();});
 for(const input of [bg,color,alpha])input.addEventListener('input',()=>{document.querySelector('#opacity-value').value=`${alpha.value}%`;schedule();});
 for(const button of document.querySelectorAll('[data-jump]'))button.addEventListener('click',()=>scrollTo(0,Math.max(0,innerWidth*16-innerHeight)*Number(button.dataset.jump)));
