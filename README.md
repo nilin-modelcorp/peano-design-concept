@@ -34,3 +34,5 @@ Peano also offers Each axis / Shorter side ramp sizing in both Alpha and Continu
 Stacked Cantor squares include a join gap equal to the first-level internal gap: window width / (5 × blocks − 1). Tile pitch includes this gap, preserving square cells and uniform spacing across joins.
 
 Peano middle/edge profiles also use quarter-length linear ramps and a flat middle (1/4–3/4 with Each axis). Shorter side measures each ramp against one quarter of the shorter window dimension.
+
+Cantor Depth copies (1–8, default 5) stacks perspective-scaled copies of each square toward its center. All copies retain the source subdivision pattern, with dimmer distant layers visible through foreground gaps. One copy restores the flat view. Rendering remains one event-driven draw call; opaque foreground pixels skip deeper layers.
