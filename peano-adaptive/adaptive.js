@@ -49,8 +49,6 @@ function updateColorControls(){
   const curve=fadeSpace==='curve';
   palettePanel.hidden=!curve;
   lineControl.parentElement.hidden=curve;
-  middleFadeControl.hidden=curve;
-  document.querySelector('label[for="middle-fade"]').hidden=curve;
 }
 for(const control of [countControl,...paletteControls])control.addEventListener('input',updatePalette);
 for(const button of fadeButtons)button.addEventListener('click',()=>{fadeSpace=button.dataset.fadeSpace;fadeButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));updateColorControls();schedule();});
@@ -65,7 +63,7 @@ const fadeContext=fadeCanvas.getContext('2d');
 let fadeKey='';
 function fadeMiddle(w,h){
   const amount=Number(middleFadeControl.value)/100;
-  if(amount===0||fadeSpace==='curve')return;
+  if(amount===0)return;
   const centerMode=['width-middle','left-right'].includes(mode)?'width-middle':['center','edges'].includes(mode)?'center':'height-middle';
   const key=[w,h,shortSide,centerMode,amount].join(':');
   if(key!==fadeKey){

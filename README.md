@@ -44,3 +44,5 @@ Both patterns offer a Middle fade slider (0–100%, default 0%) toward the backg
 Peano defaults to Curve length fade positioning, restoring the old scroll-driven traversal fade. It uses stable arc progress on the finest uniform reference curve, shared across subdivision levels, so changing geometry does not reset the fade. Window positioning retains the spatial middle fade. Strength defaults to zero in both.
 
 Peano Curve length mode colors traversal progress with an editable 1–4 color palette (default two colors), interpolated in palette order and driven only by scrolling. Window mode retains the separate Middle fade control. Both Alpha and Continuous rendering support the palette.
+
+Peano Window fade is independent of line coloring: it stays available with Curve length colors or Solid color, and applies after rendering in both interpolation modes. Its default remains 0%.
