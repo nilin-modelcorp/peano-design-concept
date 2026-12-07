@@ -67,7 +67,11 @@ void main(){
    mask+=remaining*coverage*brightness;
    remaining*=1.-coverage;
  }
- gl_FragColor=vec4(mix(background,ink,mask*opacity),1.);
+ // Use the center profile even when subdivision is finer at the edges.
+ vec2 rampScale=shortSideRamps==1?resolution/min(resolution.x,resolution.y):vec2(1.);
+ vec2 center=clamp(4.*min(screen,1.-screen)*rampScale,0.,1.);
+ float middle=mode>=6?min(center.x,center.y):(mode>=4?center.x:center.y);
+ gl_FragColor=vec4(mix(background,ink,mask*opacity*(1.-.5*middle)),1.);
 }`;
 function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
 const program=gl.createProgram();const vs=shader(gl.VERTEX_SHADER,vertex),fs=shader(gl.FRAGMENT_SHADER,fragment);

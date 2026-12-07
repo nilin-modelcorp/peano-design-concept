@@ -26,6 +26,24 @@ for(const button of rampButtons)button.addEventListener('click',()=>{
   rampButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
   schedule();
 });
+const fadeCanvas=document.createElement('canvas');
+fadeCanvas.width=fadeCanvas.height=256;
+const fadeContext=fadeCanvas.getContext('2d');
+let fadeKey='';
+function fadeMiddle(w,h){
+  const centerMode=['width-middle','left-right'].includes(mode)?'width-middle':['center','edges'].includes(mode)?'center':'height-middle';
+  const key=[w,h,shortSide,centerMode].join(':');
+  if(key!==fadeKey){
+    const pixels=fadeContext.createImageData(256,256);
+    for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+      pixels.data[(y*256+x)*4+3]=Math.round(255*(1-.5*density(centerMode,x/255,y/255,w,h,shortSide)));
+    }
+    fadeContext.putImageData(pixels,0,0);fadeKey=key;
+  }
+  context.globalAlpha=1;context.globalCompositeOperation='destination-in';
+  context.drawImage(fadeCanvas,0,0,w,h);
+  context.globalCompositeOperation='source-over';
+}
 function rebuild(){
   schedule();
 }
@@ -65,6 +83,7 @@ function draw(){
     }
     flush();
     context.stroke();
+    fadeMiddle(w,h);
     return;
   }
   // Blend adjacent integer subdivision levels using the fractional local
@@ -93,6 +112,7 @@ function draw(){
   }
   context.globalAlpha=1;
   context.globalCompositeOperation='source-over';
+  fadeMiddle(w,h);
 }
 function schedule(){if(!pending&&!document.hidden)pending=requestAnimationFrame(draw);}
 document.addEventListener('visibilitychange',()=>{
