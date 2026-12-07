@@ -3,7 +3,7 @@
 Two buildless, full-window mathematical design studies:
 
 - **Adaptive** (`/peano-adaptive/`): a tall rectangular Gilbert curve with viewport-relative subdivision density. Switch between alpha blending and continuous geometry interpolation.
-- **Cantor 2D** (`/cantor-adaptive/`): vertically stacked 2D Cantor sets with 2–7 blocks per axis (default 3) and a 4:1 block-to-gap ratio. Two blocks reproduce the 4/9–1/9–4/9 split. Combine axes with AND, OR, or an adjustable mix; interpolate depth with alpha or continuous gap growth. Requires WebGL.
+- **Cantor 2D** (`/cantor-adaptive/`): vertically stacked 2D Cantor sets with 2–7 blocks per axis (default 3) and a 4:1 block-to-gap ratio. Two blocks reproduce the 4/9–1/9–4/9 split. Axes combine with AND, and fractional depth fades with alpha. Middle/edge density profiles are quadratic, with rectangular contours for the 2D modes. Requires WebGL.
 
 Both include eight density patterns, background and foreground colors, opacity, and scroll-position controls. The root page opens Adaptive.
 
