@@ -61,6 +61,16 @@ export function buildCurve(mode,width=1024,height=16384,viewport={top:0,height})
       points.push([x,a.cy],[x,b.cy],[b.cx,b.cy]);
     }else throw Error('Disconnected traversal');
   }
+  // Stable traversal progress, equivalent to distance on the finest uniform curve.
+  let area=0;
+  const centers=leaves.map(leaf=>{const size=(leaf.right-leaf.left)*(leaf.bottom-leaf.top);const t=area+size/2;area+=size;return t;});
+  points[0][2]=centers[0];
+  for(let i=1;i<leaves.length;i++){
+    const start=(i-1)*3;
+    const lengths=[1,2,3].map(j=>Math.hypot(points[start+j][0]-points[start+j-1][0],points[start+j][1]-points[start+j-1][1]));
+    const total=lengths.reduce((a,b)=>a+b,0);let distance=0;
+    for(let j=1;j<=3;j++){distance+=lengths[j-1];points[start+j][2]=centers[i-1]+(centers[i]-centers[i-1])*(total?distance/total:1);}
+  }
   return {points,leaves};
 }
 
@@ -100,7 +110,7 @@ function prepare(width,height,viewport){
     }
     minY[i]=low;maxY[i]=high;
   }
-  preparedCache={key,curves,samples,minY,maxY,count:parameters.length};
+  preparedCache={key,curves,samples,parameters,minY,maxY,count:parameters.length};
   return preparedCache;
 }
 export function subdivisionLayers(width,height,viewport){
@@ -110,7 +120,7 @@ export function subdivisionLayers(width,height,viewport){
 // Continuous correspondence between levels, precomputed only when the
 // overscan region changes. The hot loop has no per-iteration array allocations.
 export function morphCurve(mode,width,height,viewport){
-  const {samples,minY,maxY,count}=prepare(width,height,viewport);
+  const {samples,parameters,minY,maxY,count}=prepare(width,height,viewport);
   const points=[];
   const low=viewport.top-64,high=viewport.top+viewport.height+64;
   let inRun=false;
@@ -135,7 +145,7 @@ export function morphCurve(mode,width,height,viewport){
       if(Math.abs(next-r)<1e-6)break;
       r=(r+next)/2;
     }
-    points.push([x,y]);
+    points.push([x,y,parameters[i]]);
   }
   return points;
 }

@@ -40,3 +40,5 @@ Cantor Depth copies (1–8, default 5) stacks perspective-scaled planes tiled ac
 Cantor perspective converges at the horizontal center, 12% down the viewport. Its default density is finer toward the top to reinforce that depth direction.
 
 Both patterns offer a Middle fade slider (0–100%, default 0%) toward the background in the middle using the same quarter-ramp/flat-middle profile, honoring ramp sizing. Height modes use the vertical profile, width modes the horizontal one, and 2D modes the rectangular center profile. The fade always targets the middle, including edge-fineness modes.
+
+Peano defaults to Curve length fade positioning, restoring the old scroll-driven traversal fade. It uses stable arc progress on the finest uniform reference curve, shared across subdivision levels, so changing geometry does not reset the fade. Window positioning retains the spatial middle fade. Strength defaults to zero in both.
