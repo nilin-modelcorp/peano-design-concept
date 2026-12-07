@@ -80,7 +80,7 @@ const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferDa
 const position=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
 const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','ink','mode','blocks','shortSideRamps','copies','middleFade'].map(name=>[name,gl.getUniformLocation(program,name)]));
 const modes=['bottom','top','height-middle','top-bottom','width-middle','left-right','center','edges'];
-let mode=1,shortSideRamps=0,pending=0;
+let mode=7,shortSideRamps=0,pending=0;
 const middleFadeControl=document.querySelector('#middle-fade');
 middleFadeControl.addEventListener('input',()=>{document.querySelector('#middle-fade-value').value=`${middleFadeControl.value}%`;schedule();});
 const copiesControl=document.querySelector('#depth-copies');
