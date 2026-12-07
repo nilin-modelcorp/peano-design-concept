@@ -36,3 +36,5 @@ Stacked Cantor squares include a join gap equal to the first-level internal gap:
 Peano middle/edge profiles also use quarter-length linear ramps and a flat middle (1/4–3/4 with Each axis). Shorter side measures each ramp against one quarter of the shorter window dimension.
 
 Cantor Depth copies (1–8, default 5) stacks perspective-scaled planes tiled across both axes. Distant planes are smaller, dimmer, and scroll proportionally more slowly, visible through foreground gaps. Every plane uses the same viewport-relative subdivision depth. One copy restores the flat view. Rendering remains one event-driven draw call; opaque foreground pixels skip deeper layers.
+
+Cantor perspective converges at the horizontal center, 12% down the viewport. Its default density is finer toward the top to reinforce that depth direction.

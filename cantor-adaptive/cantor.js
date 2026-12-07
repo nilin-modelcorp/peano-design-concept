@@ -58,7 +58,9 @@ void main(){
    float scale=1./(1.+.38*float(layer));
    // A plane tiles in both axes. Its projected scroll speed is scale:
    // dividing screen coordinates by scale but not scroll creates parallax.
-   vec2 plane=vec2((screen.x-.5)/scale+.5,screen.y*resolution.y/(resolution.x*scale)+scroll);
+   vec2 vanishingPoint=vec2(.5,.12);
+   vec2 projected=(screen-vanishingPoint)/scale+vanishingPoint;
+   vec2 plane=vec2(projected.x,projected.y*resolution.y/resolution.x+scroll);
    vec2 source=mod(plane+gap*.5,vec2(1.+gap))-gap*.5;
    float coverage=cantorMask(source,depth,resolution.x*scale);
    float brightness=1./(1.+.28*float(layer));
@@ -74,7 +76,7 @@ const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferDa
 const position=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
 const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','ink','mode','blocks','shortSideRamps','copies'].map(name=>[name,gl.getUniformLocation(program,name)]));
 const modes=['bottom','top','height-middle','top-bottom','width-middle','left-right','center','edges'];
-let mode=0,shortSideRamps=0,pending=0;
+let mode=1,shortSideRamps=0,pending=0;
 const copiesControl=document.querySelector('#depth-copies');
 const blockControl=document.querySelector('#block-count');
 const bg=document.querySelector('#background-color'),color=document.querySelector('#line-color'),alpha=document.querySelector('#line-opacity');
