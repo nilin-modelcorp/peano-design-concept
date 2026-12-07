@@ -2,10 +2,10 @@
 
 Two buildless, full-window mathematical design studies:
 
-- **Adaptive** (`/peano-adaptive/`): a tall rectangular Gilbert curve with viewport-relative subdivision density. Switch between alpha blending and continuous geometry interpolation.
+- **Peano** (`/peano-adaptive/`): a tall rectangular Gilbert curve with viewport-relative subdivision density. Switch between alpha blending and continuous geometry interpolation.
 - **Cantor 2D** (`/cantor-adaptive/`): vertically stacked 2D Cantor sets with 2–7 blocks per axis (default 3) and a 4:1 block-to-gap ratio. Two blocks reproduce the 4/9–1/9–4/9 split. Axes combine with AND, and fractional depth fades with alpha. Middle/edge density profiles have linear ramps and a constant middle section from 1/4 to 3/4 of the viewport, with rectangular contours for the 2D modes. Requires WebGL.
 
-Both include eight density patterns, background and foreground colors, opacity, and scroll-position controls. The root page opens Adaptive.
+Both include eight density patterns, background and foreground colors, opacity, and scroll-position controls. The root page opens Peano.
 
 ## Local preview
 
@@ -23,8 +23,10 @@ Open http://127.0.0.1:4174/.
 node --test peano-adaptive/geometry.test.mjs
 ```
 
-Rendering is event-driven, with no idle animation loop. Adaptive uses bounded cached geometry and viewport culling; Cantor 2D uses a single WebGL draw call with at most five subdivisions per fragment.
+Rendering is event-driven, with no idle animation loop. Peano uses bounded cached geometry and viewport culling; Cantor 2D uses a single WebGL draw call with at most five subdivisions per fragment.
 
 The generalized Hilbert (Gilbert) traversal is adapted from https://github.com/jakubcerveny/gilbert under BSD-2-Clause; see `GILBERT-LICENSE.txt`.
 
 Cantor depth ranges from 1 to 5, excluding the fully filled level. Ramp sizing defaults to Each axis; Shorter side uses min(window width, window height). Paired edge ramps span one quarter of that reference length, leaving a flat middle. Top/Bottom ramps span the full reference length and clamp beyond it.
+
+Peano also offers Each axis / Shorter side ramp sizing in both Alpha and Continuous modes. The existing `/peano-adaptive/` URL remains valid.

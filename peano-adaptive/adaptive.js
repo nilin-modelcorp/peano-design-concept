@@ -13,11 +13,17 @@ for(const control of [lineControl,opacityControl])control.addEventListener('inpu
   document.querySelector('#opacity-value').value=`${opacityControl.value}%`;
   schedule();
 });
-let mode='bottom',interpolation='continuous',scale=1,pending=0;
+let mode='bottom',interpolation='continuous',shortSide=false,scale=1,pending=0;
 const interpolationButtons=[...document.querySelectorAll('[data-interpolation]')];
 for(const button of interpolationButtons)button.addEventListener('click',()=>{
   interpolation=button.dataset.interpolation;
   interpolationButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  schedule();
+});
+const rampButtons=[...document.querySelectorAll('[data-ramp]')];
+for(const button of rampButtons)button.addEventListener('click',()=>{
+  shortSide=button.dataset.ramp==='short';
+  rampButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
   schedule();
 });
 function rebuild(){
@@ -39,7 +45,7 @@ function draw(){
   context.strokeStyle=lineControl.value;context.lineWidth=1.1;context.lineJoin='round';context.lineCap='round';
   const low=scrollY/scale-2,high=(scrollY+h)/scale+2;
   if(interpolation==='continuous'){
-    const points=morphCurve(mode,W,H,{top:scrollY/scale,height:h/scale});
+    const points=morphCurve(mode,W,H,{top:scrollY/scale,height:h/scale,shortSide});
     context.beginPath();
     let segment=[];
     function flush(){
@@ -64,7 +70,7 @@ function draw(){
   // Blend adjacent integer subdivision levels using the fractional local
   // level. Additive premultiplied alpha preserves shared line brightness.
   context.globalCompositeOperation='lighter';
-  const layers=subdivisionLayers(W,H,{top:scrollY/scale,height:h/scale});
+  const layers=subdivisionLayers(W,H,{top:scrollY/scale,height:h/scale,shortSide});
   for(let level=0;level<=3;level++){
     const {points}=layers[level];
     const batches=new Array(65);
@@ -74,7 +80,7 @@ function draw(){
       if((a[0]===b[0]&&a[1]===b[1])||Math.max(a[1],b[1])<low||Math.min(a[1],b[1])>high)continue;
       const x=(a[0]+b[0])/(2*W);
       const y=Math.max(0,Math.min(1,((a[1]+b[1])*scale/2-scrollY)/h));
-      const fractionalLevel=3*density(mode,x,y);
+      const fractionalLevel=3*density(mode,x,y,w,h,shortSide);
       const alpha=Math.max(0,1-Math.abs(fractionalLevel-level));
       const bucket=Math.round(alpha*64);
       if(!bucket)continue;

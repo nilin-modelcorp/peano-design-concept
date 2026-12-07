@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MODES,morphCurve,subdivisionLayers} from './geometry.mjs';
+import {MODES,morphCurve,subdivisionLayers,density} from './geometry.mjs';
 const width=1024,height=16384;
 test('nearby scroll frames share bounded prepared geometry',()=>{
   const a=subdivisionLayers(width,height,{top:4097,height:768});
@@ -24,4 +24,14 @@ test('integer-level transitions stay continuous after caching',()=>{
   const b=morphCurve('center',width,height,{...viewport,morphLevel:2.00001});
   assert.equal(a.length,b.length);
   for(let i=0;i<a.length;i++){if(!a[i]){assert.equal(b[i],null);continue;}assert.ok(Math.hypot(a[i][0]-b[i][0],a[i][1]-b[i][1])<.01);}
+});
+
+test('shorter-side ramps have equal physical lengths on both axes',()=>{
+  for(const [w,h] of [[800,1200],[1200,800]]){
+    const distance=100;
+    assert.equal(density('width-middle',distance/w,.5,w,h,true),density('height-middle',.5,distance/h,w,h,true));
+    assert.equal(density('center',.5,.5,w,h,true),1);
+    assert.equal(density('edges',.5,.5,w,h,true),0);
+  }
+  assert.equal(density('height-middle',.5,.25,800,1200,false),.5);
 });

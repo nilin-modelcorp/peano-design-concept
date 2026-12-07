@@ -1,11 +1,13 @@
 // Rectangle recursion adapted from Jakub Červený's BSD-2-Clause Gilbert algorithm.
 // See ../GILBERT-LICENSE.txt. Adaptive leaves retain the traversal ordering.
 export const MODES=['bottom','top','height-middle','top-bottom','width-middle','left-right','center','edges'];
-export function density(mode,x,y){
-  const hx=1-Math.abs(2*x-1),hy=1-Math.abs(2*y-1);
+export function density(mode,x,y,width=1,height=1,shortSide=false){
+  const reference=Math.min(width,height);
+  const sx=shortSide?width/reference:1,sy=shortSide?height/reference:1;
+  const hx=Math.min(1,2*Math.min(x,1-x)*sx),hy=Math.min(1,2*Math.min(y,1-y)*sy);
   switch(mode){
-    case 'bottom':return y;
-    case 'top':return 1-y;
+    case 'bottom':return Math.min(1,y*sy);
+    case 'top':return Math.min(1,(1-y)*sy);
     case 'height-middle':return hy;
     case 'top-bottom':return 1-hy;
     case 'width-middle':return hx;
@@ -29,7 +31,7 @@ export function buildCurve(mode,width=1024,height=16384,viewport={top:0,height})
     // Only visible regions need fine geometry. Keep the offscreen traversal
     // connected but coarse, including a one-cell buffer at either edge.
     const visible=bottom>=viewport.top-64&&top<=viewport.top+viewport.height+64;
-    const refinement=viewport.level ?? 3*density(mode,cx/width,screenY);
+    const refinement=viewport.level ?? 3*density(mode,cx/width,screenY,width,viewport.height,viewport.shortSide);
     const target=visible?64*2**(-refinement):64;
     if(Math.max(w,h)<=target){leaves.push({left,top,right,bottom,cx,cy});return;}
     let a=Math.floor(ax/2),b=Math.floor(ay/2),c=Math.floor(bx/2),d=Math.floor(by/2);
@@ -120,14 +122,14 @@ export function morphCurve(mode,width,height,viewport){
     }
     inRun=true;
     let x=samples[offset],y=samples[offset+1];
-    let r=viewport.morphLevel ?? 3*density(mode,x/width,Math.max(0,Math.min(1,(y-viewport.top)/viewport.height)));
+    let r=viewport.morphLevel ?? 3*density(mode,x/width,Math.max(0,Math.min(1,(y-viewport.top)/viewport.height)),width,viewport.height,viewport.shortSide);
     for(let iteration=0;iteration<24;iteration++){
       const coarse=Math.floor(r),fine=Math.min(3,coarse+1),fraction=r-coarse;
       const a=offset+coarse*2,b=offset+fine*2;
       x=samples[a]+(samples[b]-samples[a])*fraction;
       y=samples[a+1]+(samples[b+1]-samples[a+1])*fraction;
       if(viewport.morphLevel!==undefined)break;
-      const next=3*density(mode,x/width,Math.max(0,Math.min(1,(y-viewport.top)/viewport.height)));
+      const next=3*density(mode,x/width,Math.max(0,Math.min(1,(y-viewport.top)/viewport.height)),width,viewport.height,viewport.shortSide);
       // 1e-6 subdivision error is far below the renderer's pixel tolerance.
       if(Math.abs(next-r)<1e-6)break;
       r=(r+next)/2;
