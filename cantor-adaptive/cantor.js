@@ -63,7 +63,7 @@ void main(){
    vec2 plane=vec2(projected.x,projected.y*resolution.y/resolution.x+scroll);
    vec2 source=mod(plane+gap*.5,vec2(1.+gap))-gap*.5;
    float coverage=cantorMask(source,depth,resolution.x*scale);
-   float brightness=1./(1.+.28*float(layer));
+   float brightness=(layer==0?1.:.5)/(1.+.28*float(layer));
    mask+=remaining*coverage*brightness;
    remaining*=1.-coverage;
  }
