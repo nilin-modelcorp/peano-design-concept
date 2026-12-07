@@ -4,7 +4,7 @@ if(!gl)throw new Error('This visualization requires WebGL.');
 const vertex=`attribute vec2 position;void main(){gl_Position=vec4(position,0.,1.);}`;
 const fragment=`precision highp float;
 uniform vec2 resolution;
-uniform float pixelRatio,scrollOffset,opacity,blocks;
+uniform float pixelRatio,scrollOffset,opacity,blocks,middleFade;
 uniform vec3 background,ink;
 uniform int mode,shortSideRamps,copies;
 float density(vec2 p){
@@ -71,16 +71,18 @@ void main(){
  vec2 rampScale=shortSideRamps==1?resolution/min(resolution.x,resolution.y):vec2(1.);
  vec2 center=clamp(4.*min(screen,1.-screen)*rampScale,0.,1.);
  float middle=mode>=6?min(center.x,center.y):(mode>=4?center.x:center.y);
- gl_FragColor=vec4(mix(background,ink,mask*opacity*(1.-.5*middle)),1.);
+ gl_FragColor=vec4(mix(background,ink,mask*opacity*(1.-middleFade*middle)),1.);
 }`;
 function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
 const program=gl.createProgram();const vs=shader(gl.VERTEX_SHADER,vertex),fs=shader(gl.FRAGMENT_SHADER,fragment);
 gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);gl.useProgram(program);
 const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
 const position=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','ink','mode','blocks','shortSideRamps','copies'].map(name=>[name,gl.getUniformLocation(program,name)]));
+const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','ink','mode','blocks','shortSideRamps','copies','middleFade'].map(name=>[name,gl.getUniformLocation(program,name)]));
 const modes=['bottom','top','height-middle','top-bottom','width-middle','left-right','center','edges'];
 let mode=1,shortSideRamps=0,pending=0;
+const middleFadeControl=document.querySelector('#middle-fade');
+middleFadeControl.addEventListener('input',()=>{document.querySelector('#middle-fade-value').value=`${middleFadeControl.value}%`;schedule();});
 const copiesControl=document.querySelector('#depth-copies');
 const blockControl=document.querySelector('#block-count');
 const bg=document.querySelector('#background-color'),color=document.querySelector('#line-color'),alpha=document.querySelector('#line-opacity');
@@ -93,6 +95,7 @@ function draw(){
  gl.uniform2f(uniforms.resolution,width,height);gl.uniform1f(uniforms.pixelRatio,ratio);gl.uniform1f(uniforms.scrollOffset,scrollY);
  gl.uniform1i(uniforms.copies,Number(copiesControl.value));
  gl.uniform1f(uniforms.blocks,Number(blockControl.value));
+ gl.uniform1f(uniforms.middleFade,Number(middleFadeControl.value)/100);
  gl.uniform1f(uniforms.opacity,Number(alpha.value)/100);gl.uniform3fv(uniforms.background,rgb(bg.value));gl.uniform3fv(uniforms.ink,rgb(color.value));
  gl.uniform1i(uniforms.shortSideRamps,shortSideRamps);gl.uniform1i(uniforms.mode,mode);gl.drawArrays(gl.TRIANGLES,0,6);
 }

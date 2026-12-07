@@ -5,6 +5,8 @@ const buttons=[...document.querySelectorAll('[data-mode]')];
 const W=1024,H=16384;
 const backgroundControl=document.querySelector('#background-color');
 const lineControl=document.querySelector('#line-color');
+const middleFadeControl=document.querySelector('#middle-fade');
+middleFadeControl.addEventListener('input',()=>{document.querySelector('#middle-fade-value').value=`${middleFadeControl.value}%`;schedule();});
 const opacityControl=document.querySelector('#line-opacity');
 backgroundControl.addEventListener('input',()=>{
   document.documentElement.style.backgroundColor=backgroundControl.value;
@@ -31,12 +33,14 @@ fadeCanvas.width=fadeCanvas.height=256;
 const fadeContext=fadeCanvas.getContext('2d');
 let fadeKey='';
 function fadeMiddle(w,h){
+  const amount=Number(middleFadeControl.value)/100;
+  if(amount===0)return;
   const centerMode=['width-middle','left-right'].includes(mode)?'width-middle':['center','edges'].includes(mode)?'center':'height-middle';
-  const key=[w,h,shortSide,centerMode].join(':');
+  const key=[w,h,shortSide,centerMode,amount].join(':');
   if(key!==fadeKey){
     const pixels=fadeContext.createImageData(256,256);
     for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-      pixels.data[(y*256+x)*4+3]=Math.round(255*(1-.5*density(centerMode,x/255,y/255,w,h,shortSide)));
+      pixels.data[(y*256+x)*4+3]=Math.round(255*(1-amount*density(centerMode,x/255,y/255,w,h,shortSide)));
     }
     fadeContext.putImageData(pixels,0,0);fadeKey=key;
   }
