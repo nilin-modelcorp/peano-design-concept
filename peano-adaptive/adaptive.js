@@ -8,6 +8,7 @@ const lineControl=document.querySelector('#line-color');
 const middleFadeControl=document.querySelector('#middle-fade');
 middleFadeControl.addEventListener('input',()=>{document.querySelector('#middle-fade-value').value=`${middleFadeControl.value}%`;schedule();});
 const opacityControl=document.querySelector('#line-opacity');
+document.documentElement.style.backgroundColor=backgroundControl.value;
 backgroundControl.addEventListener('input',()=>{
   document.documentElement.style.backgroundColor=backgroundControl.value;
 });
@@ -15,7 +16,7 @@ for(const control of [lineControl,opacityControl])control.addEventListener('inpu
   document.querySelector('#opacity-value').value=`${opacityControl.value}%`;
   schedule();
 });
-let mode='bottom',interpolation='continuous',shortSide=false,fadeSpace='curve',scale=1,pending=0;
+let mode='center',interpolation='continuous',shortSide=true,fadeSpace='curve',scale=1,pending=0;
 const interpolationButtons=[...document.querySelectorAll('[data-interpolation]')];
 for(const button of interpolationButtons)button.addEventListener('click',()=>{
   interpolation=button.dataset.interpolation;

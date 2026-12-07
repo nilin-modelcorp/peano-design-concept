@@ -48,3 +48,5 @@ Peano Curve length mode colors traversal progress with an editable 1–4 color p
 Peano Window fade is independent of line coloring: it stays available with Curve length colors or Solid color, and applies after rendering in both interpolation modes. Its default remains 0%.
 
 Cantor saved appearance defaults: 2D edges, Each axis, 3 blocks, 3 depth copies, background #000231, pattern #5d0ef5, 50% pattern opacity, and 90% middle fade. Colors were sampled from the supplied screenshot.
+
+Saved Peano defaults: 2D middle, Shorter side, Continuous, Curve length with one color (#6711b6), background #030e31, 100% line opacity, and 76% window fade. Colors sampled from the supplied screenshot. Cantor also defaults to Shorter side.
