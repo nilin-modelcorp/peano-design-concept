@@ -4,7 +4,8 @@ export const MODES=['bottom','top','height-middle','top-bottom','width-middle','
 export function density(mode,x,y,width=1,height=1,shortSide=false){
   const reference=Math.min(width,height);
   const sx=shortSide?width/reference:1,sy=shortSide?height/reference:1;
-  const hx=Math.min(1,2*Math.min(x,1-x)*sx),hy=Math.min(1,2*Math.min(y,1-y)*sy);
+  // Quarter-length ramps leave a flat middle, matching Cantor.
+  const hx=Math.min(1,4*Math.min(x,1-x)*sx),hy=Math.min(1,4*Math.min(y,1-y)*sy);
   switch(mode){
     case 'bottom':return Math.min(1,y*sy);
     case 'top':return Math.min(1,(1-y)*sy);

@@ -32,3 +32,5 @@ Cantor depth ranges from 1 to 5, excluding the fully filled level. Ramp sizing d
 Peano also offers Each axis / Shorter side ramp sizing in both Alpha and Continuous modes. The existing `/peano-adaptive/` URL remains valid.
 
 Stacked Cantor squares include a join gap equal to the first-level internal gap: window width / (5 × blocks − 1). Tile pitch includes this gap, preserving square cells and uniform spacing across joins.
+
+Peano middle/edge profiles also use quarter-length linear ramps and a flat middle (1/4–3/4 with Each axis). Shorter side measures each ramp against one quarter of the shorter window dimension.

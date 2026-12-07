@@ -33,5 +33,18 @@ test('shorter-side ramps have equal physical lengths on both axes',()=>{
     assert.equal(density('center',.5,.5,w,h,true),1);
     assert.equal(density('edges',.5,.5,w,h,true),0);
   }
-  assert.equal(density('height-middle',.5,.25,800,1200,false),.5);
+  assert.equal(density('height-middle',.5,.125,800,1200,false),.5);
+});
+
+test('middle profiles plateau from one quarter to three quarters',()=>{
+  for(const t of [.25,.4,.5,.6,.75]){
+    assert.equal(density('width-middle',t,.5),1);
+    assert.equal(density('height-middle',.5,t),1);
+    assert.equal(density('center',t,t),1);
+    assert.equal(density('left-right',t,.5),0);
+    assert.equal(density('top-bottom',.5,t),0);
+    assert.equal(density('edges',t,t),0);
+  }
+  assert.equal(density('width-middle',.125,.5),.5);
+  assert.equal(density('width-middle',.875,.5),.5);
 });
