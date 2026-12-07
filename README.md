@@ -1,4 +1,4 @@
-# Studies in recursion
+# Peano design concepts
 
 A local, buildless website design study with two linked pages:
 - `index.html`: Peano curve; navy and citron, continuous recursive line.
@@ -34,8 +34,8 @@ Continuous morph cleanup: density is solved against the displayed morphed positi
 
 Performance pass: a single bounded overscan cache shares subdivision layers and typed-array morph correspondences between both renderers. Continuous rendering culls offscreen samples and avoids allocating arrays inside its iterative solver. Alpha paths are allocated only for used opacity buckets. Rendering remains event-driven (no idle animation loop), coalesces scroll/resize events with requestAnimationFrame, and pauses scheduled work while hidden. No new dependencies.
 
-Local Node geometry-only benchmark, 20 measured moving-view samples after 4 warmups, center mode: desktop median 18.8 → 3.2 ms; narrow viewport median 41.6 → 6.8 ms. These exclude canvas paint and are not browser FPS guarantees. Before/after geometry comparisons across 8 modes × 3 scroll positions (including cache boundaries) differed by at most 0.000031 grid units. Regression checks: `node --test design-study/peano-adaptive/geometry.test.mjs` from the repository root.
+Local Node geometry-only benchmark, 20 measured moving-view samples after 4 warmups, center mode: desktop median 18.8 → 3.2 ms; narrow viewport median 41.6 → 6.8 ms. These exclude canvas paint and are not browser FPS guarantees. Before/after geometry comparisons across 8 modes × 3 scroll positions (including cache boundaries) differed by at most 0.000031 grid units. Regression checks: `node --test peano-adaptive/geometry.test.mjs` from the repository root.
 
 `/cantor-adaptive/` adds vertically repeated full-width square Cantor dust. Each axis retains [0,4/9] and [5/9,1], removing the middle 1/9; the 2D product retains four corner squares. Window-relative density selects a fractional depth from 0 to 5. Alpha mode blends successive levels; Continuous mode grows the newest gap from zero to 1/9. Includes eight density fields, color pickers, and pattern opacity. A small WebGL fragment shader evaluates the set directly, with one draw call per scroll/control/resize update, at most five subdivisions per fragment, capped device pixel ratio, and no idle render loop. Requires WebGL.
 
-Cantor axis combination: AND retains points surviving both independent 1D constructions (Cantor dust); OR retains points surviving either axis, restoring detail within the cross-shaped dark bands. Axis masks are combined after recursion, so a removed x interval does not prematurely stop y subdivision. OR is initially selected.
+Cantor axis combination: AND retains points surviving both independent 1D constructions (Cantor dust); OR retains points surviving either axis, restoring detail within the cross-shaped dark bands. Axis masks are combined after recursion, so a removed x interval does not prematurely stop y subdivision. Mix is initially selected at 50% OR; its slider blends the AND and OR masks.
