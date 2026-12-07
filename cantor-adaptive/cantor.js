@@ -49,18 +49,17 @@ float cantorMask(vec2 p,float depth,float cellPixels){
 void main(){
  vec2 screen=vec2(gl_FragCoord.x,resolution.y-gl_FragCoord.y)/resolution;
  float gap=1./(5.*blocks-1.);
- float worldY=(screen.y*resolution.y+scrollOffset*pixelRatio)/resolution.x;
- float tileY=mod(worldY+gap*.5,1.+gap)-gap*.5;
- vec2 p=vec2(screen.x,tileY);
+ float scroll=scrollOffset*pixelRatio/resolution.x;
+ float depth=1.+4.*density(screen);
  float mask=0.,remaining=1.;
  // Equal depth steps under perspective: scale = focal / (focal + z).
  for(int layer=0;layer<8;layer++){
    if(layer>=copies||remaining<.001)break;
    float scale=1./(1.+.38*float(layer));
-   vec2 source=(p-.5)/scale+.5;
-   // Carry the original subdivision pattern into each smaller copy.
-   vec2 sourceScreen=vec2(source.x,screen.y+(source.y-tileY)*resolution.x/resolution.y);
-   float depth=1.+4.*density(clamp(sourceScreen,0.,1.));
+   // A plane tiles in both axes. Its projected scroll speed is scale:
+   // dividing screen coordinates by scale but not scroll creates parallax.
+   vec2 plane=vec2((screen.x-.5)/scale+.5,screen.y*resolution.y/(resolution.x*scale)+scroll);
+   vec2 source=mod(plane+gap*.5,vec2(1.+gap))-gap*.5;
    float coverage=cantorMask(source,depth,resolution.x*scale);
    float brightness=1./(1.+.28*float(layer));
    mask+=remaining*coverage*brightness;
