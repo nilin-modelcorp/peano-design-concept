@@ -8,9 +8,9 @@ uniform float pixelRatio,scrollOffset,opacity,blocks;
 uniform vec3 background,ink;
 uniform int mode;
 float density(vec2 p){
- // Parabolic center profiles; complements concentrate detail at the edges.
- vec2 offset=2.*p-1.;
- float hx=1.-offset.x*offset.x,hy=1.-offset.y*offset.y;
+ // Linear ramps with a flat center spanning 1/4 to 3/4 of the viewport.
+ vec2 center=clamp(4.*min(p,1.-p),0.,1.);
+ float hx=center.x,hy=center.y;
  if(mode==0)return p.y;
  if(mode==1)return 1.-p.y;
  if(mode==2)return hy;
