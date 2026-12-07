@@ -6,13 +6,14 @@ const fragment=`precision highp float;
 uniform vec2 resolution;
 uniform float pixelRatio,scrollOffset,opacity,blocks;
 uniform vec3 background,ink;
-uniform int mode;
+uniform int mode,shortSideRamps;
 float density(vec2 p){
- // Linear ramps with a flat center spanning 1/4 to 3/4 of the viewport.
- vec2 center=clamp(4.*min(p,1.-p),0.,1.);
+ // Paired ramps span a quarter of the selected reference dimension.
+ vec2 scale=shortSideRamps==1?resolution/min(resolution.x,resolution.y):vec2(1.);
+ vec2 center=clamp(4.*min(p,1.-p)*scale,0.,1.);
  float hx=center.x,hy=center.y;
- if(mode==0)return p.y;
- if(mode==1)return 1.-p.y;
+ if(mode==0)return clamp(p.y*scale.y,0.,1.);
+ if(mode==1)return clamp((1.-p.y)*scale.y,0.,1.);
  if(mode==2)return hy;
  if(mode==3)return 1.-hy;
  if(mode==4)return hx;
@@ -24,7 +25,7 @@ void main(){
  vec2 screen=vec2(gl_FragCoord.x,resolution.y-gl_FragCoord.y)/resolution;
  // One square per window-width, repeated vertically without gutters.
  vec2 p=vec2(screen.x,fract((screen.y*resolution.y+scrollOffset*pixelRatio)/resolution.x));
- float depth=5.*density(screen);
+ float depth=1.+4.*density(screen);
  vec2 coverage=vec2(1.);
  float cellPixels=resolution.x;
  for(int i=0;i<5;i++){
@@ -52,9 +53,9 @@ const program=gl.createProgram();const vs=shader(gl.VERTEX_SHADER,vertex),fs=sha
 gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);gl.useProgram(program);
 const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
 const position=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','ink','mode','blocks'].map(name=>[name,gl.getUniformLocation(program,name)]));
+const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','ink','mode','blocks','shortSideRamps'].map(name=>[name,gl.getUniformLocation(program,name)]));
 const modes=['bottom','top','height-middle','top-bottom','width-middle','left-right','center','edges'];
-let mode=0,pending=0;
+let mode=0,shortSideRamps=0,pending=0;
 const blockControl=document.querySelector('#block-count');
 const bg=document.querySelector('#background-color'),color=document.querySelector('#line-color'),alpha=document.querySelector('#line-opacity');
 function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);}
@@ -66,11 +67,13 @@ function draw(){
  gl.uniform2f(uniforms.resolution,width,height);gl.uniform1f(uniforms.pixelRatio,ratio);gl.uniform1f(uniforms.scrollOffset,scrollY);
  gl.uniform1f(uniforms.blocks,Number(blockControl.value));
  gl.uniform1f(uniforms.opacity,Number(alpha.value)/100);gl.uniform3fv(uniforms.background,rgb(bg.value));gl.uniform3fv(uniforms.ink,rgb(color.value));
- gl.uniform1i(uniforms.mode,mode);gl.drawArrays(gl.TRIANGLES,0,6);
+ gl.uniform1i(uniforms.shortSideRamps,shortSideRamps);gl.uniform1i(uniforms.mode,mode);gl.drawArrays(gl.TRIANGLES,0,6);
 }
 function schedule(){if(!pending&&!document.hidden)pending=requestAnimationFrame(draw);}
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 for(const button of modeButtons)button.addEventListener('click',()=>{mode=modes.indexOf(button.dataset.mode);modeButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));document.querySelector('#current-mode').textContent=button.textContent;schedule();});
+const rampButtons=[...document.querySelectorAll('[data-ramp]')];
+for(const button of rampButtons)button.addEventListener('click',()=>{shortSideRamps=button.dataset.ramp==='short'?1:0;rampButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));schedule();});
 blockControl.addEventListener('input',()=>{document.querySelector('#block-count-value').value=blockControl.value;schedule();});
 for(const input of [bg,color,alpha])input.addEventListener('input',()=>{document.querySelector('#opacity-value').value=`${alpha.value}%`;schedule();});
 for(const button of document.querySelectorAll('[data-jump]'))button.addEventListener('click',()=>scrollTo(0,Math.max(0,innerWidth*16-innerHeight)*Number(button.dataset.jump)));

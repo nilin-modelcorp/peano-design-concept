@@ -26,3 +26,5 @@ node --test peano-adaptive/geometry.test.mjs
 Rendering is event-driven, with no idle animation loop. Adaptive uses bounded cached geometry and viewport culling; Cantor 2D uses a single WebGL draw call with at most five subdivisions per fragment.
 
 The generalized Hilbert (Gilbert) traversal is adapted from https://github.com/jakubcerveny/gilbert under BSD-2-Clause; see `GILBERT-LICENSE.txt`.
+
+Cantor depth ranges from 1 to 5, excluding the fully filled level. Ramp sizing defaults to Each axis; Shorter side uses min(window width, window height). Paired edge ramps span one quarter of that reference length, leaving a flat middle. Top/Bottom ramps span the full reference length and clamp beyond it.
