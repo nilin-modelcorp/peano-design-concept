@@ -23,16 +23,22 @@ float density(vec2 p){
 }
 void main(){
  vec2 screen=vec2(gl_FragCoord.x,resolution.y-gl_FragCoord.y)/resolution;
- // One square per window-width, repeated vertically without gutters.
- vec2 p=vec2(screen.x,fract((screen.y*resolution.y+scrollOffset*pixelRatio)/resolution.x));
+ // Repeat square tiles with the same gap as their first subdivision.
+ // The last block of one tile and first block of the next stay distinct.
+ float gap=1./(5.*blocks-1.);
+ float worldY=(screen.y*resolution.y+scrollOffset*pixelRatio)/resolution.x;
+ float tileY=mod(worldY+gap*.5,1.+gap)-gap*.5;
+ float tileAA=.7/resolution.x;
+ float tileMask=smoothstep(-tileAA,tileAA,tileY)*(1.-smoothstep(1.-tileAA,1.+tileAA,tileY));
+ if(tileMask<=0.){gl_FragColor=vec4(background,1.);return;}
+ vec2 p=vec2(screen.x,clamp(tileY,0.,1.));
  float depth=1.+4.*density(screen);
- vec2 coverage=vec2(1.);
+ vec2 coverage=vec2(1.,tileMask);
  float cellPixels=resolution.x;
  for(int i=0;i<5;i++){
    float amount=clamp(depth-float(i),0.,1.);
    if(amount<=0.)break;
    // Keep a 4:1 block-to-gap ratio at every integer depth.
-   float gap=1./(5.*blocks-1.);
    float side=(1.-(blocks-1.)*gap)/blocks;
    float pitch=side+gap;
    vec2 gapIndex=clamp(floor((p-vec2(side+gap*.5))/pitch+.5),vec2(0.),vec2(blocks-2.));

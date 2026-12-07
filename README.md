@@ -30,3 +30,5 @@ The generalized Hilbert (Gilbert) traversal is adapted from https://github.com/j
 Cantor depth ranges from 1 to 5, excluding the fully filled level. Ramp sizing defaults to Each axis; Shorter side uses min(window width, window height). Paired edge ramps span one quarter of that reference length, leaving a flat middle. Top/Bottom ramps span the full reference length and clamp beyond it.
 
 Peano also offers Each axis / Shorter side ramp sizing in both Alpha and Continuous modes. The existing `/peano-adaptive/` URL remains valid.
+
+Stacked Cantor squares include a join gap equal to the first-level internal gap: window width / (5 × blocks − 1). Tile pitch includes this gap, preserving square cells and uniform spacing across joins.
