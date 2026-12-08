@@ -1,3 +1,4 @@
+import {brandingSection} from './branding.js?v=1';
 // Placeholder article shared by both studies. It scrolls at normal speed
 // above the pattern; deterministic, so every load reads the same.
 const words='lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum'.split(' ');
@@ -16,6 +17,8 @@ function title(){const t=Array.from({length:2+Math.floor(random()*3)},pick).join
 
 const article=document.createElement('main');
 article.className='lipsum';
+// Branding comes first, above the placeholder text.
+article.append(brandingSection());
 const heading=document.createElement('h1');heading.textContent='Lorem ipsum dolor sit amet';article.append(heading);
 for(let section=0;section<9;section++){
   if(section){const h=document.createElement('h2');h.textContent=title();article.append(h);}

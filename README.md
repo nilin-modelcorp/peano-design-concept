@@ -97,7 +97,7 @@ Text fade: the lorem ipsum column stays hidden over the outer 80% of the top and
 
 Peano default pairs: pair 1 #9c9c9c, #ffffff; pair 2 #ffffff, #9c9c9c.
 
-Branding page (`/branding/`, third tab in the page switcher): two motifs, each a square figure beside its text. Peano: an order-3 Peano curve (27×27, the classic 3×3 serpentine construction), "Cover more ground — The Peano curve covers an n-dimensional space in finite time." Cantor: a 2D Cantor set (Cantor dust, four levels), "Lightweight performance — The Cantor set has uncountably many points, but its volume is 0." Figures are generated SVG; the layout stacks on narrow screens.
+Branding (`branding.js`) is the first section of the article on both pages, above the placeholder text: two motifs, each a square figure beside its text. Peano: an order-3 Peano curve (27×27, the classic 3×3 serpentine construction), "Cover more ground — The Peano curve covers an n-dimensional space in finite time." Cantor: a 2D Cantor set (Cantor dust, four levels), "Lightweight performance — The Cantor set has uncountably many points, but its volume is 0." Figures are generated SVG drawn in the text color, so they follow the color presets; they stack on narrow screens. The page switcher reads Peano | Cantor.
 
 The page switcher and settings panels are tooling, so they use quiet neutral grays (panel #1d1e21, selected #3a3c41, sliders #8e9198) instead of accent colors.
 
