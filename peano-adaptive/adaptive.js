@@ -1,8 +1,19 @@
-import {subdivisionLayers,density,morphCurve,simplifyPolyline,denseInterior} from './geometry.mjs?v=thickness';
+import {subdivisionLayers,density,morphCurve,simplifyPolyline,denseInterior} from './geometry.mjs?v=lean';
 const canvas=document.querySelector('#adaptive-curve'),context=canvas.getContext('2d');
 const extent=document.querySelector('#extent');
 const buttons=[...document.querySelectorAll('[data-mode]')];
-const W=1024,H=16384;
+// Curve domain: W units across the window, 16 widths tall. Pattern density
+// scales W, so finest cells (8 units) shrink or grow on screen.
+const frameControl=document.querySelector('#frame-width');
+const patternDensityControl=document.querySelector('#pattern-density');
+let W=Math.round(1024*Number(patternDensityControl.value)),H=16*W,ramp=Number(frameControl.value)/100;
+frameControl.addEventListener('input',()=>{ramp=Number(frameControl.value)/100;document.querySelector('#frame-width-value').value=`${frameControl.value}%`;schedule();});
+patternDensityControl.addEventListener('input',()=>{
+  const value=Number(patternDensityControl.value);
+  W=Math.round(1024*value);H=16*W;
+  document.querySelector('#pattern-density-value').value=`${value.toFixed(2)}×`;
+  schedule();
+});
 const backgroundControl=document.querySelector('#background-color');
 const lineControl=document.querySelector('#line-color');
 const middleFadeControl=document.querySelector('#middle-fade');
@@ -96,11 +107,11 @@ function fadeBackground(w,h){
   const amount=Number(backgroundFadeControl.value)/100;
   if(amount===0)return;
   const centerMode=fadeCenterMode();
-  const key=[w,h,shortSide,centerMode,amount,fadeSpace,lineControl.value,paletteColors.join()].join(':');
+  const key=[w,h,shortSide,ramp,centerMode,amount,fadeSpace,lineControl.value,paletteColors.join()].join(':');
   if(key!==backgroundKey){
     const pixels=backgroundContext.createImageData(256,256);
     for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-      pixels.data[(y*256+x)*4+3]=Math.round(255*amount*density(centerMode,x/255,y/255,w,h,shortSide));
+      pixels.data[(y*256+x)*4+3]=Math.round(255*amount*density(centerMode,x/255,y/255,w,h,shortSide,ramp));
     }
     backgroundContext.putImageData(pixels,0,0);
     backgroundContext.globalCompositeOperation='source-in';
@@ -114,9 +125,11 @@ function fadeBackground(w,h){
 }
 // Finest leaves are 64·2^-3 = 8 curve units; thickness 1 fills them.
 const CELL=8;
+function solidInterior(w,h){
+  return denseFillControl.checked?denseInterior(mode,w,h,shortSide,ramp):null;
+}
 function interiorRect(w,h){
-  if(!denseFillControl.checked)return null;
-  const box=denseInterior(mode,w,h,shortSide);
+  const box=solidInterior(w,h);
   if(!box)return null;
   // Snap to the finest cell grid so the fill edge meets the cell edges.
   const x=f=>f<=0?-CELL*scale:f>=1?w+CELL*scale:Math.round(f*W/CELL)*CELL*scale;
@@ -128,11 +141,11 @@ function fadeMiddle(w,h){
   const amount=Number(middleFadeControl.value)/100;
   if(amount===0)return;
   const centerMode=fadeCenterMode();
-  const key=[w,h,shortSide,centerMode,amount].join(':');
+  const key=[w,h,shortSide,ramp,centerMode,amount].join(':');
   if(key!==fadeKey){
     const pixels=fadeContext.createImageData(256,256);
     for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-      pixels.data[(y*256+x)*4+3]=Math.round(255*(1-amount*density(centerMode,x/255,y/255,w,h,shortSide)));
+      pixels.data[(y*256+x)*4+3]=Math.round(255*(1-amount*density(centerMode,x/255,y/255,w,h,shortSide,ramp)));
     }
     fadeContext.putImageData(pixels,0,0);fadeKey=key;
   }
@@ -183,7 +196,7 @@ function drawCurve(w,h){
   context.lineJoin='miter';context.miterLimit=2;context.lineCap='square';
   const low=scrollY/scale-2,high=(scrollY+h)/scale+2;
   if(interpolation==='continuous'){
-    const points=morphCurve(mode,W,H,{top:scrollY/scale,height:h/scale,shortSide});
+    const points=morphCurve(mode,W,H,{top:scrollY/scale,height:h/scale,mode,shortSide,ramp,interior:solidInterior(w,h)});
     context.beginPath();
     const curveColoring=fadeSpace==='curve';
     const fadeBatches=new Map();
@@ -219,7 +232,7 @@ function drawCurve(w,h){
   // Blend adjacent integer subdivision levels using the fractional local
   // level. Additive premultiplied alpha preserves shared line brightness.
   context.globalCompositeOperation='lighter';
-  const layers=subdivisionLayers(W,H,{top:scrollY/scale,height:h/scale,shortSide});
+  const layers=subdivisionLayers(W,H,{top:scrollY/scale,height:h/scale,mode,shortSide,ramp,interior:solidInterior(w,h)});
   for(let level=0;level<=3;level++){
     const {points}=layers[level];
     const batches=new Map();
@@ -229,7 +242,7 @@ function drawCurve(w,h){
       if((a[0]===b[0]&&a[1]===b[1])||Math.max(a[1],b[1])<low||Math.min(a[1],b[1])>high)continue;
       const x=(a[0]+b[0])/(2*W);
       const y=Math.max(0,Math.min(1,((a[1]+b[1])*scale/2-scrollY)/h));
-      const fractionalLevel=3*density(mode,x,y,w,h,shortSide);
+      const fractionalLevel=3*density(mode,x,y,w,h,shortSide,ramp);
       const alpha=Math.max(0,1-Math.abs(fractionalLevel-level));
       const bucket=Math.round(alpha*64);
       if(!bucket)continue;

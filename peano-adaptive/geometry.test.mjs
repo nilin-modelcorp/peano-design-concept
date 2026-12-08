@@ -50,11 +50,53 @@ test('middle profiles plateau from one quarter to three quarters',()=>{
 });
 test('dense interior is exactly where density reaches one',async()=>{
   const {denseInterior}=await import('./geometry.mjs');
-  for(const [w,h] of [[1440,900],[600,1200]])for(const shortSide of [false,true])for(const mode of MODES){
-    const box=denseInterior(mode,w,h,shortSide);
+  for(const [w,h] of [[1440,900],[600,1200]])for(const shortSide of [false,true])for(const ramp of [0.1,0.25,0.4])for(const mode of MODES){
+    const box=denseInterior(mode,w,h,shortSide,ramp);
     for(let i=1;i<40;i++)for(let j=1;j<40;j++){
-      const x=i/40,y=j/40,inside=!!box&&x>=box.x0&&x<=box.x1&&y>=box.y0&&y<=box.y1;
-      assert.equal(inside,density(mode,x,y,w,h,shortSide)>=1-1e-12,`${mode} ${w}x${h} ${shortSide} ${x},${y}`);
+      const x=i/40+.003,y=j/40+.003,inside=!!box&&x>=box.x0&&x<=box.x1&&y>=box.y0&&y<=box.y1;
+      assert.equal(inside,density(mode,x,y,w,h,shortSide,ramp)>=1-1e-12,`${mode} ${w}x${h} ${shortSide} ${ramp} ${x},${y}`);
     }
+  }
+});
+test('arbitrary curve widths stay connected with leaves no larger than the target',async()=>{
+  const {buildCurve}=await import('./geometry.mjs');
+  for(const w of [256,384,500,777,1000,1536,2048]){
+    const curve=buildCurve('center',w,16*w,{top:4*w,height:w,level:3}),{leaves}=curve;
+    assert.ok(curve.points.length===3*leaves.length-2,'polyline builds, so consecutive leaves are adjacent');
+    for(const l of leaves)if(l.bottom>=4*w&&l.top<=5*w)assert.ok(Math.max(l.right-l.left,l.bottom-l.top)<=8,`${w}`);
+  }
+});
+test('a solid-fill hole coarsens only hidden cells and stays connected',async()=>{
+  const {buildCurve}=await import('./geometry.mjs');
+  const viewport={top:4096,height:1024,level:3};
+  const hole={left:200,right:800,top:4300,bottom:4900};
+  const plain=buildCurve('center',width,height,viewport).leaves;
+  const holedCurve=buildCurve('center',width,height,{...viewport,hole}),holed=holedCurve.leaves;
+  assert.ok(holedCurve.points.length===3*holed.length-2,'polyline builds, so consecutive leaves are adjacent');
+  assert.ok(plain.length-holed.length>0.9*600*600/64,"most hidden 8-unit cells are merged");
+  const key=l=>[l.left,l.top,l.right,l.bottom].join();
+  const plainKeys=new Set(plain.map(key));
+  for(const l of holed){
+    const inside=l.left>=hole.left&&l.right<=hole.right&&l.top>=hole.top&&l.bottom<=hole.bottom;
+    if(!inside)assert.ok(plainKeys.has(key(l)),'visible leaves are unchanged');
+  }
+  const morphA=morphCurve('center',width,height,{top:4097,height:768,interior:{x0:.3,x1:.7,y0:.3,y1:.7}});
+  assert.ok(morphA.length<morphCurve('center',width,height,{top:4097,height:768}).length);
+});
+test('level caps and offscreen collapse leave every visible point unchanged',()=>{
+  for(const mode of MODES)for(const [top,shortSide,ramp] of [[4097,true,.19],[9000,false,.25],[2050,true,.4]]){
+    const viewport={top,height:900,shortSide,ramp};
+    const full=new Map(morphCurve(mode,width,height,viewport).filter(Boolean).map(p=>[p[2],p]));
+    const capped=morphCurve(mode,width,height,{...viewport,mode}).filter(Boolean);
+    assert.ok(capped.length<=full.size);
+    let compared=0;
+    for(const p of capped){
+      if(p[1]<top||p[1]>top+viewport.height)continue;
+      const q=full.get(p[2]);
+      if(!q)continue;
+      compared++;
+      assert.ok(Math.abs(p[0]-q[0])<1e-6&&Math.abs(p[1]-q[1])<1e-6,`${mode} ${top} t=${p[2]}`);
+    }
+    assert.ok(compared>50,`${mode} compared ${compared}`);
   }
 });
