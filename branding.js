@@ -118,8 +118,8 @@ export function brandingSection(){
   const section=document.createElement('section');
   section.className='branding';
   section.append(
-    motif(peanoFigure(),'Peano','Cover more ground','The Peano curve covers an n-dimensional space in finite time.'),
-    motif(cantorFigure(),'Cantor','Lightweight performance','The Cantor set has uncountably many points, but its volume is 0.'),
+    motif(peanoFigure(),'Peano','Cover more ground','The Peano curve covers an n-dimensional space in finite time. It represents our agents covering the vast space of possibilities or possible security vulnerabilities.'),
+    motif(cantorFigure(),'Cantor','Lightweight performance','The Cantor set has uncountably many points, but its volume is 0. It represents how Cant0r is lightweight but has a lot of knowledge and capabilities.'),
   );
   return section;
 }
