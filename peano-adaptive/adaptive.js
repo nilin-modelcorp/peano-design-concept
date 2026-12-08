@@ -1,4 +1,4 @@
-import {subdivisionLayers,density,morphCurve,simplifyPolyline,denseInterior,levelOf,FINEST} from './geometry.mjs?v=defaults3';
+import {subdivisionLayers,density,morphCurve,simplifyPolyline,denseInterior,levelOf,FINEST} from './geometry.mjs?v=excursion';
 const canvas=document.querySelector('#adaptive-curve'),context=canvas.getContext('2d');
 const buttons=[...document.querySelectorAll('[data-mode]')];
 // Curve domain: W units across the window, 16 widths tall. Pattern density
@@ -88,24 +88,64 @@ function updateColorControls(){
 }
 for(const control of [countControl,...paletteControls])control.addEventListener('input',updatePalette);
 for(const button of fadeButtons)button.addEventListener('click',()=>{fadeSpace=button.dataset.fadeSpace;fadeButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));updateColorControls();schedule();});
-function curveColor(progress,h){
-  const t=(progress/W-patternY/scale)/(h/scale);
-  return Math.round(128*Math.max(0,Math.min(1,t)));
-}
 updatePalette();updateColorControls();
 const fadeCanvas=document.createElement('canvas');
 fadeCanvas.width=fadeCanvas.height=256;
 const fadeContext=fadeCanvas.getContext('2d');
 let fadeKey='';
+// Curve-length coloring lives only in the top and bottom frame strips.
+// Each excursion of the curve into a strip starts at color 1 where it
+// leaves the dense part and blends toward the last color with arc length
+// traveled, returning to color 1 as it approaches its crossing back. An end
+// that runs off screen does not count. The dense part is color 1.
+// strips = dense part's vertical extent [top, bottom] as screen fractions,
+// set once per frame; modes without a dense interior split at the middle.
+let strips={top:0,bottom:0};
+function updateStrips(w,h){
+  const box=denseInterior(mode,w,h,shortSide,ramp);
+  strips=box?{top:box.y0,bottom:box.y1}:{top:.5,bottom:.5};
+}
+// Arc length (px) over which an excursion reaches the last color.
+function excursionLength(h){return 3*Math.max(strips.top,1-strips.bottom,.05)*h;}
+// Writes each point's shade (0 = color 1, 1 = last color) into p[3].
+// points: curve-unit [x, y, …] in traversal order; null marks a break.
+function shadeExcursions(points,h){
+  const top=strips.top*h,bottom=strips.bottom*h,length=excursionLength(h),n=points.length;
+  const inStrip=p=>{const y=p[1]*scale-patternY;return y<top||y>bottom;};
+  const step=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])*scale;
+  let start=-1;
+  for(let i=0;i<=n;i++){
+    const p=i<n?points[i]:null;
+    if(p&&inStrip(p)){if(start<0)start=i;continue;}
+    if(p)p[3]=0;
+    if(start<0)continue;
+    // Excursion points[start..i-1]; its ends are crossings unless broken.
+    const first=start,last=i-1,before=points[first-1],after=points[last+1];
+    const from=before?step(before,points[first])/2:Infinity,to=after?step(points[last],after)/2:Infinity;
+    let total=0;
+    for(let k=first+1;k<=last;k++)total+=step(points[k-1],points[k]);
+    let along=0;
+    for(let k=first;k<=last;k++){
+      if(k>first)along+=step(points[k-1],points[k]);
+      points[k][3]=Math.min(1,Math.min(from+along,to+total-along)/length);
+    }
+    start=-1;
+  }
+}
+const shadeBucket=(a,b)=>Math.round(64*(a[3]+b[3]));
 function fadeCenterMode(){
   return ['width-middle','left-right'].includes(mode)?'width-middle':['center','edges'].includes(mode)?'center':'height-middle';
 }
-// Line color as a fill. Curve-length coloring tracks screen height, because
-// traversal progress on the tall rectangle advances with y.
 function lineFill(target,height){
   if(fadeSpace!=='curve')return lineControl.value;
-  const gradient=target.createLinearGradient(0,0,0,height);
-  paletteColors.forEach((color,i)=>gradient.addColorStop(paletteColors.length>1?i/(paletteColors.length-1):0,color));
+  // For fills (dense interior, background fade): color 1 across the dense
+  // part, the palette running outward to the top and bottom edges.
+  const gradient=target.createLinearGradient(0,0,0,height),last=paletteColors.length-1;
+  paletteColors.forEach((color,i)=>{
+    const f=last?i/last:0;
+    gradient.addColorStop(strips.top*(1-f),color);
+    gradient.addColorStop(strips.bottom+(1-strips.bottom)*f,color);
+  });
   return gradient;
 }
 const backgroundCanvas=document.createElement('canvas');
@@ -117,7 +157,7 @@ function fadeBackground(w,h){
   const amount=Number(backgroundFadeControl.value)/100;
   if(amount===0)return;
   const centerMode=fadeCenterMode();
-  const key=[w,h,shortSide,ramp,centerMode,amount,fadeSpace,lineControl.value,paletteColors.join()].join(':');
+  const key=[w,h,mode,shortSide,ramp,centerMode,amount,fadeSpace,lineControl.value,paletteColors.join(),strips.top,strips.bottom].join(':');
   if(key!==backgroundKey){
     const pixels=backgroundContext.createImageData(256,256);
     for(let y=0;y<256;y++)for(let x=0;x<256;x++){
@@ -174,6 +214,7 @@ function draw(){
   // it, stopping at the end of the tall rectangle.
   patternY=Math.min(scrollY*Number(speedControl.value),Math.max(0,H*scale-h));
   publishFrame(w,h);
+  updateStrips(w,h);
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   }
@@ -211,6 +252,7 @@ function drawCurve(w,h){
     const points=morphCurve(mode,W,H,{top:patternY/scale,height:h/scale,mode,shortSide,ramp,spread,interior:solidInterior(w,h)});
     context.beginPath();
     const curveColoring=fadeSpace==='curve';
+    if(curveColoring)shadeExcursions(points,h);
     const fadeBatches=new Map();
     let segment=[];
     function flush(){
@@ -219,7 +261,7 @@ function drawCurve(w,h){
         if(curveColoring){
           for(let i=1;i<clean.length;i++){
             const a=clean[i-1],b=clean[i];
-            const bucket=curveColor((a[2]+b[2])/2,h);
+            const bucket=shadeBucket(a,b);
             if(!fadeBatches.has(bucket))fadeBatches.set(bucket,new Path2D());
             const path=fadeBatches.get(bucket);path.moveTo(a[0]*scale,a[1]*scale-patternY);path.lineTo(b[0]*scale,b[1]*scale-patternY);
           }
@@ -247,7 +289,7 @@ function drawCurve(w,h){
   // sum to one, so adding the masked layers cross-fades levels and lines
   // shared by both stay fully opaque.
   const layers=subdivisionLayers(W,H,{top:patternY/scale,height:h/scale,mode,shortSide,ramp,spread,interior:solidInterior(w,h)});
-  const dpr=canvas.width/w,viewHeight=h/scale;
+  const dpr=canvas.width/w;
   if(levelCanvas.width!==canvas.width||levelCanvas.height!==canvas.height){levelCanvas.width=canvas.width;levelCanvas.height=canvas.height;}
   for(let level=0;level<=FINEST;level++){
     // Levels more than one below the sparse end have zero weight everywhere.
@@ -256,10 +298,12 @@ function drawCurve(w,h){
     // Paths are cached in curve units; scrolling only changes the transform.
     levelContext.setTransform(dpr*scale,0,0,dpr*scale,0,-patternY*dpr);
     levelContext.lineWidth=Number(thicknessControl.value)*CELL;levelContext.lineJoin='miter';levelContext.miterLimit=2;levelContext.lineCap='square';
-    const {size,paths}=levelPaths(layers[level],viewHeight);
-    for(const [band,path] of paths){
-      levelContext.strokeStyle=fadeSpace==='curve'?palette[curveColor((band+.5)*size*W,h)]:lineControl.value;
-      levelContext.stroke(path);
+    if(fadeSpace==='curve'&&paletteColors.length>1){
+      // Excursion shades move with scrolling, so these paths are per frame.
+      for(const [bucket,path] of shadedLevelPaths(layers[level].points,h,low,high)){levelContext.strokeStyle=palette[bucket];levelContext.stroke(path);}
+    }else{
+      levelContext.strokeStyle=fadeSpace==='curve'?palette[0]:lineControl.value;
+      levelContext.stroke(levelPath(layers[level]));
     }
     levelContext.setTransform(1,0,0,1,0,0);
     levelContext.globalCompositeOperation='destination-in';
@@ -270,28 +314,35 @@ function drawCurve(w,h){
     context.globalCompositeOperation='source-over';
   }
 }
-// One level's polyline as Path2D runs in curve units, cached with the
-// geometry. Segments are grouped into 128 progress bands per screen height,
-// matching the palette resolution, so curve-length colors are chosen per band.
+// One level's polyline as a single Path2D in curve units, cached with the
+// geometry; scrolling only changes the transform.
 const levelPathCache=new WeakMap();
-function levelPaths(curve,viewHeight){
-  const cached=levelPathCache.get(curve);
-  if(cached?.viewHeight===viewHeight)return cached;
-  const size=viewHeight/128,paths=new Map(),points=curve.points;
-  let runBand=-1,runEnd=-1;
+function levelPath(curve){
+  let path=levelPathCache.get(curve);
+  if(path)return path;
+  path=new Path2D();
+  const points=curve.points;
+  path.moveTo(points[0][0],points[0][1]);
+  for(let i=1;i<points.length;i++)path.lineTo(points[i][0],points[i][1]);
+  levelPathCache.set(curve,path);
+  return path;
+}
+// A level's visible segments grouped by excursion shade, in curve units.
+function shadedLevelPaths(points,h,low,high){
+  shadeExcursions(points,h);
+  const paths=new Map();
+  let runBucket=-1,runEnd=-1;
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i];
-    if(a[0]===b[0]&&a[1]===b[1])continue;
-    const band=Math.floor((a[2]+b[2])/(2*W)/size);
-    let path=paths.get(band);
-    if(!path)paths.set(band,path=new Path2D());
-    if(band!==runBand||runEnd!==i-1)path.moveTo(a[0],a[1]);
+    if((a[0]===b[0]&&a[1]===b[1])||Math.max(a[1],b[1])<low||Math.min(a[1],b[1])>high)continue;
+    const bucket=shadeBucket(a,b);
+    let path=paths.get(bucket);
+    if(!path)paths.set(bucket,path=new Path2D());
+    if(bucket!==runBucket||runEnd!==i-1)path.moveTo(a[0],a[1]);
     path.lineTo(b[0],b[1]);
-    runBand=band;runEnd=i;
+    runBucket=bucket;runEnd=i;
   }
-  const entry={viewHeight,size,paths};
-  levelPathCache.set(curve,entry);
-  return entry;
+  return paths;
 }
 const levelCanvas=document.createElement('canvas'),levelContext=levelCanvas.getContext('2d');
 // Per-level blend weights as cached 256×256 alpha maps, stretched to the window.

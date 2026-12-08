@@ -7,8 +7,8 @@
 // A preset sets the page's own controls and fires their input events, so
 // each page updates exactly as if the user had changed them.
 export const PRESETS={
-  light:{open:'#ffffff',filled:'#ebe5ff',opacity:100,text:'#15181d'},
-  dark:{open:'#000231',filled:'#5d0ef5',opacity:50,text:'#eef1f6'},
+  light:{open:'#ffffff',filled:'#d9d9d9',opacity:100,text:'#15181d'},
+  dark:{open:'#000114',filled:'#5b594a',opacity:50,text:'#eef1f6'},
 };
 const peano=Boolean(document.querySelector('#curve-color-1'));
 const STORAGE_KEY='pattern-color-preset';
