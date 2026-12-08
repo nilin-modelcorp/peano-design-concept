@@ -96,7 +96,8 @@ function draw(){
  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);}
  // Frame size for the text column (lipsum.js): quarter-length ramps.
  const reference=shortSideRamps?Math.min(w,h):null,root=document.documentElement.style;
- root.setProperty('--frame-x',`${.25*(reference??w)}px`);root.setProperty('--frame-y',`${.25*(reference??h)}px`);root.setProperty('--view-h',`${h}px`);
+ // Height modes (0–3) vary only vertically: the text keeps its own side margin.
+ root.setProperty('--frame-x',`${mode<4?0:.25*(reference??w)}px`);root.setProperty('--frame-y',`${.25*(reference??h)}px`);root.setProperty('--view-h',`${h}px`);
  gl.uniform2f(uniforms.resolution,width,height);gl.uniform1f(uniforms.pixelRatio,ratio);gl.uniform1f(uniforms.scrollOffset,scrollY*Number(speedControl.value));
  gl.uniform1i(uniforms.copies,Number(copiesControl.value));
  gl.uniform1f(uniforms.blocks,Number(blockControl.value));

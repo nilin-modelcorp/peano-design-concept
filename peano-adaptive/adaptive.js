@@ -422,8 +422,12 @@ function levelWeight(level,w,h){
 // Frame size in pixels, for the text column (lipsum.js): it sits inside the
 // side frames and fades across the top and bottom ones.
 let frameKey='';
+// Height modes vary only vertically, so the text keeps its own side margin
+// rather than the pattern's.
+const HEIGHT_MODES=['bottom','top','height-middle','top-bottom'];
 function publishFrame(w,h){
-  const reference=Math.min(w,h),x=ramp*(shortSide?reference:w),y=ramp*(shortSide?reference:h);
+  const reference=Math.min(w,h),y=ramp*(shortSide?reference:h);
+  const x=HEIGHT_MODES.includes(mode)?0:ramp*(shortSide?reference:w);
   const key=`${x}:${y}:${h}`;
   if(key===frameKey)return;
   frameKey=key;

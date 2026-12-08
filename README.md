@@ -98,3 +98,7 @@ Text fade: the lorem ipsum column stays hidden over the outer 80% of the top and
 Peano default pairs: pair 1 #9c9c9c, #ffffff; pair 2 #ffffff, #9c9c9c.
 
 Branding page (`/branding/`, third tab in the page switcher): two motifs, each a square figure beside its text. Peano: an order-3 Peano curve (27×27, the classic 3×3 serpentine construction), "Cover more ground — The Peano curve covers an n-dimensional space in finite time." Cantor: a 2D Cantor set (Cantor dust, four levels), "Lightweight performance — The Cantor set has uncountably many points, but its volume is 0." Figures are generated SVG; the layout stacks on narrow screens.
+
+The page switcher and settings panels are tooling, so they use quiet neutral grays (panel #1d1e21, selected #3a3c41, sliders #8e9198) instead of accent colors.
+
+In height modes (Bottom, Top, Height middle, Top + bottom) the text column's side margin is independent of the pattern's frame: the pattern varies only vertically, so the text keeps its own width (up to 38rem, with 24px padding). Width and 2D modes still inset the text by the side frame. Both pages.
