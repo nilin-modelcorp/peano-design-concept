@@ -7,8 +7,8 @@
 // A preset sets the page's own controls and fires their input events, so
 // each page updates exactly as if the user had changed them.
 export const PRESETS={
-  light:{open:'#ffffff',filled:'#d9d9d9',opacity:100,text:'#15181d'},
-  dark:{open:'#000114',filled:'#5b594a',opacity:50,text:'#eef1f6'},
+  light:{open:'#ffffff',filled:'#d9d9d9',text:'#15181d'},
+  dark:{open:'#000114',filled:'#5b594a',text:'#eef1f6'},
 };
 const peano=Boolean(document.querySelector('#curve-color-1'));
 const STORAGE_KEY='pattern-color-preset';
@@ -16,9 +16,7 @@ const controls={
   background:document.querySelector('#background-color'),
   // Peano colors its curve from the palette; Cantor and Peano's Solid color use #line-color.
   patterns:[document.querySelector('#curve-color-1'),document.querySelector('#line-color')].filter(Boolean),
-  opacity:document.querySelector('#line-opacity'),
   text:document.querySelector('#text-color'),
-  colorCount:document.querySelector('#color-count'),
 };
 const buttons=[...document.querySelectorAll('[data-preset]')];
 
@@ -35,23 +33,22 @@ function apply(name){
   const preset=PRESETS[name];
   if(!preset)return;
   const colors=pageColors(preset);
-  set(controls.colorCount,0);
+  // Colors only: color pairs, opacity and every other setting stay as they are.
   set(controls.background,colors.background);
   for(const input of controls.patterns)set(input,colors.pattern);
-  set(controls.opacity,preset.opacity);
   set(controls.text,preset.text);
   markActive();
 }
 // A preset button stays pressed only while the controls still match it.
 function markActive(){
-  const active=Object.entries(PRESETS).find(([,p])=>controls.background.value===pageColors(p).background&&controls.patterns[0].value===pageColors(p).pattern&&Number(controls.opacity.value)===p.opacity&&controls.text.value===p.text&&(!controls.colorCount||controls.colorCount.value==='0'))?.[0];
+  const active=Object.entries(PRESETS).find(([,p])=>controls.background.value===pageColors(p).background&&controls.patterns[0].value===pageColors(p).pattern&&controls.text.value===p.text)?.[0];
   for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.preset===active));
 }
 for(const button of buttons)button.addEventListener('click',()=>{
   apply(button.dataset.preset);
   try{localStorage.setItem(STORAGE_KEY,button.dataset.preset);}catch{}
 });
-for(const input of [controls.background,...controls.patterns,controls.opacity,controls.text,controls.colorCount])input?.addEventListener('input',markActive);
+for(const input of [controls.background,...controls.patterns,controls.text])input?.addEventListener('input',markActive);
 
 // A preset picked on either page carries over; otherwise each page keeps its default.
 let saved=null;

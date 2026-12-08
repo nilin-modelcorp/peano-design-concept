@@ -85,6 +85,10 @@ Peano Curve shape: Square (the Gilbert curve) or Gosper, the flowsnake on a tria
 
 Peano interpolation has a third option, Single level: the whole curve is drawn at one uniform level, ignoring the density modes, with no morphing or alpha blending. Its size is the sparse-edge cell, set by Sparse size (rounded to a whole level: powers of two for Square, √7 steps for Gosper, where this level is also the horizontally aligned one). Coloring, the solid fill and the fades still follow the frame.
 
-Color time drift moves the curve-length colors along the curve over time, on top of the scroll drift: cycles per minute, 0–3 (0 turns it off). Its offset accumulates, so changing the speed never jumps the colors; while it is on and there are color pairs, the pattern redraws about 20 times a second.
+Color time drift moves the curve-length colors along the curve over time, on top of the scroll drift: cycles per minute, 0–10 (0 turns it off). Its offset accumulates, so changing the speed never jumps the colors; while it is on and there are color pairs, the pattern redraws about 20 times a second.
 
 Saved Peano defaults (supersede earlier lists): Height middle, Shorter side, 13% frame width, 1.50× pattern density, 1.0× sparse size, 0.01× pattern speed, Gosper, Single level, Curve length with one pair (color 1 #ffffff; pair 1: #000000, #ffffff), 0.05 color drift, 0.50/min color time drift, background #000000, text #15181d, 100% line opacity, 0.50 thickness, 0% window fade, 100% background fade, and Solid fill in dense interior on.
+
+Presets change colors only: background, the curve or pattern color (Peano's color 1), and text. Color pairs, opacity and every other setting stay as they are. Light: open #ffffff, filled #d9d9d9, text #15181d. Dark: open #000114, filled #5b594a, text #eef1f6. A preset button is highlighted while those three colors match it.
+
+Peano defaults now use two color pairs (pair 1: #000000, #ffffff; pair 2: #ffffff, #000000) and 4.00/min color time drift (slider range 0–10).
