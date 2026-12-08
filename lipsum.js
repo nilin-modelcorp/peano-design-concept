@@ -30,12 +30,8 @@ addEventListener('scroll',updateMask,{passive:true});
 addEventListener('resize',updateMask);
 updateMask();
 
-// Dark text on light backgrounds, light text on dark ones.
-const background=document.querySelector('#background-color');
-function updateTextColor(){
-  const [r,g,b]=[1,3,5].map(i=>parseInt(background.value.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
-  const light=.2126*r+.7152*g+.0722*b>.18;
-  article.style.setProperty('--text',light?'#15181d':'#eef1f6');
-}
-background?.addEventListener('input',updateTextColor);
-if(background)updateTextColor();
+// Text color comes from the page's Text control (set by the color presets).
+const textControl=document.querySelector('#text-color');
+function updateTextColor(){article.style.setProperty('--text',textControl.value);}
+textControl?.addEventListener('input',updateTextColor);
+if(textControl)updateTextColor();
