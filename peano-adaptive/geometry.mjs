@@ -168,3 +168,17 @@ export function simplifyPolyline(points,tolerance){
   }
   return points.filter((_,i)=>keep[i]);
 }
+
+// The flat region where density reaches 1, as viewport fractions, or null when
+// a mode is only maximal on a boundary line (top-bottom, left-right, edges).
+export function denseInterior(mode,width=1,height=1,shortSide=false){
+  const reference=Math.min(width,height);
+  const sx=shortSide?width/reference:1,sy=shortSide?height/reference:1;
+  const mx=1/(4*sx),my=1/(4*sy);
+  const full=[0,1];
+  const rows={'bottom':[1/sy,1],'top':[0,1-1/sy],'height-middle':[my,1-my],'center':[my,1-my],'width-middle':full}[mode];
+  const cols={'width-middle':[mx,1-mx],'center':[mx,1-mx]}[mode]??full;
+  if(!rows)return null;
+  const [x0,x1]=cols,[y0,y1]=rows;
+  return x1>x0&&y1>y0?{x0,x1,y0,y1}:null;
+}

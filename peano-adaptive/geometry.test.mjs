@@ -48,3 +48,13 @@ test('middle profiles plateau from one quarter to three quarters',()=>{
   assert.equal(density('width-middle',.125,.5),.5);
   assert.equal(density('width-middle',.875,.5),.5);
 });
+test('dense interior is exactly where density reaches one',async()=>{
+  const {denseInterior}=await import('./geometry.mjs');
+  for(const [w,h] of [[1440,900],[600,1200]])for(const shortSide of [false,true])for(const mode of MODES){
+    const box=denseInterior(mode,w,h,shortSide);
+    for(let i=1;i<40;i++)for(let j=1;j<40;j++){
+      const x=i/40,y=j/40,inside=!!box&&x>=box.x0&&x<=box.x1&&y>=box.y0&&y<=box.y1;
+      assert.equal(inside,density(mode,x,y,w,h,shortSide)>=1-1e-12,`${mode} ${w}x${h} ${shortSide} ${x},${y}`);
+    }
+  }
+});

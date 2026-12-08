@@ -1,4 +1,4 @@
-import {subdivisionLayers,density,morphCurve,simplifyPolyline} from './geometry.mjs';
+import {subdivisionLayers,density,morphCurve,simplifyPolyline,denseInterior} from './geometry.mjs?v=thickness';
 const canvas=document.querySelector('#adaptive-curve'),context=canvas.getContext('2d');
 const extent=document.querySelector('#extent');
 const buttons=[...document.querySelectorAll('[data-mode]')];
@@ -6,7 +6,20 @@ const W=1024,H=16384;
 const backgroundControl=document.querySelector('#background-color');
 const lineControl=document.querySelector('#line-color');
 const middleFadeControl=document.querySelector('#middle-fade');
-middleFadeControl.addEventListener('input',()=>{document.querySelector('#middle-fade-value').value=`${middleFadeControl.value}%`;schedule();});
+const backgroundFadeControl=document.querySelector('#background-fade');
+const thicknessControl=document.querySelector('#line-thickness');
+const denseFillControl=document.querySelector('#dense-fill');
+// Window fade and background fade share one budget: together at most 100%.
+function updateFades(changed){
+  const other=changed===middleFadeControl?backgroundFadeControl:middleFadeControl;
+  if(Number(changed.value)+Number(other.value)>100)other.value=100-Number(changed.value);
+  document.querySelector('#middle-fade-value').value=`${middleFadeControl.value}%`;
+  document.querySelector('#background-fade-value').value=`${backgroundFadeControl.value}%`;
+  schedule();
+}
+for(const control of [middleFadeControl,backgroundFadeControl])control.addEventListener('input',()=>updateFades(control));
+thicknessControl.addEventListener('input',()=>{document.querySelector('#thickness-value').value=Number(thicknessControl.value).toFixed(2);schedule();});
+denseFillControl.addEventListener('change',schedule);
 const opacityControl=document.querySelector('#line-opacity');
 document.documentElement.style.backgroundColor=backgroundControl.value;
 backgroundControl.addEventListener('input',()=>{
@@ -33,12 +46,13 @@ const fadeButtons=[...document.querySelectorAll('[data-fade-space]')];
 const palettePanel=document.querySelector('#curve-palette');
 const countControl=document.querySelector('#color-count');
 const paletteControls=[...document.querySelectorAll('[data-palette-color] input')];
-let palette=[];
+let palette=[],paletteColors=[];
 function updatePalette(){
   const count=Number(countControl.value);
   document.querySelector('#color-count-value').value=count;
   paletteControls.forEach((control,i)=>control.parentElement.hidden=i>=count);
   const colors=paletteControls.slice(0,count).map(control=>[1,3,5].map(i=>parseInt(control.value.slice(i,i+2),16)));
+  paletteColors=colors.map(color=>`rgb(${color.join(',')})`);
   palette=Array.from({length:129},(_,i)=>{
     const position=i/128*(count-1),index=Math.min(count-1,Math.floor(position)),fraction=position-index;
     const a=colors[index],b=colors[Math.min(index+1,count-1)];
@@ -62,10 +76,58 @@ const fadeCanvas=document.createElement('canvas');
 fadeCanvas.width=fadeCanvas.height=256;
 const fadeContext=fadeCanvas.getContext('2d');
 let fadeKey='';
+function fadeCenterMode(){
+  return ['width-middle','left-right'].includes(mode)?'width-middle':['center','edges'].includes(mode)?'center':'height-middle';
+}
+// Line color as a fill. Curve-length coloring tracks screen height, because
+// traversal progress on the tall rectangle advances with y.
+function lineFill(target,height){
+  if(fadeSpace!=='curve')return lineControl.value;
+  const gradient=target.createLinearGradient(0,0,0,height);
+  paletteColors.forEach((color,i)=>gradient.addColorStop(paletteColors.length>1?i/(paletteColors.length-1):0,color));
+  return gradient;
+}
+const backgroundCanvas=document.createElement('canvas');
+backgroundCanvas.width=backgroundCanvas.height=256;
+const backgroundContext=backgroundCanvas.getContext('2d');
+let backgroundKey='';
+// Fades the background toward the line color in the middle, behind the curve.
+function fadeBackground(w,h){
+  const amount=Number(backgroundFadeControl.value)/100;
+  if(amount===0)return;
+  const centerMode=fadeCenterMode();
+  const key=[w,h,shortSide,centerMode,amount,fadeSpace,lineControl.value,paletteColors.join()].join(':');
+  if(key!==backgroundKey){
+    const pixels=backgroundContext.createImageData(256,256);
+    for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+      pixels.data[(y*256+x)*4+3]=Math.round(255*amount*density(centerMode,x/255,y/255,w,h,shortSide));
+    }
+    backgroundContext.putImageData(pixels,0,0);
+    backgroundContext.globalCompositeOperation='source-in';
+    backgroundContext.fillStyle=lineFill(backgroundContext,256);backgroundContext.fillRect(0,0,256,256);
+    backgroundContext.globalCompositeOperation='source-over';
+    backgroundKey=key;
+  }
+  context.globalAlpha=1;context.globalCompositeOperation='destination-over';
+  context.drawImage(backgroundCanvas,0,0,w,h);
+  context.globalCompositeOperation='source-over';
+}
+// Finest leaves are 64·2^-3 = 8 curve units; thickness 1 fills them.
+const CELL=8;
+function interiorRect(w,h){
+  if(!denseFillControl.checked)return null;
+  const box=denseInterior(mode,w,h,shortSide);
+  if(!box)return null;
+  // Snap to the finest cell grid so the fill edge meets the cell edges.
+  const x=f=>f<=0?-CELL*scale:f>=1?w+CELL*scale:Math.round(f*W/CELL)*CELL*scale;
+  const y=f=>f<=0?-CELL*scale:f>=1?h+CELL*scale:Math.round((scrollY+f*h)/scale/CELL)*CELL*scale-scrollY;
+  const rect={x0:x(box.x0),x1:x(box.x1),y0:y(box.y0),y1:y(box.y1)};
+  return rect.x1>rect.x0&&rect.y1>rect.y0?rect:null;
+}
 function fadeMiddle(w,h){
   const amount=Number(middleFadeControl.value)/100;
   if(amount===0)return;
-  const centerMode=['width-middle','left-right'].includes(mode)?'width-middle':['center','edges'].includes(mode)?'center':'height-middle';
+  const centerMode=fadeCenterMode();
   const key=[w,h,shortSide,centerMode,amount].join(':');
   if(key!==fadeKey){
     const pixels=fadeContext.createImageData(256,256);
@@ -92,9 +154,33 @@ function draw(){
   }
   context.setTransform(dpr,0,0,dpr,0,0);context.clearRect(0,0,w,h);
   const lineOpacity=Number(opacityControl.value)/100;
-  context.globalAlpha=lineOpacity;
-  if(lineOpacity===0)return;
-  context.strokeStyle=lineControl.value;context.lineWidth=1.1;context.lineJoin='round';context.lineCap='round';
+  if(lineOpacity>0){
+    const interior=interiorRect(w,h);
+    context.save();
+    if(interior){
+      // Draw the curve only outside the dense interior.
+      const outside=new Path2D();
+      outside.rect(0,0,w,h);outside.rect(interior.x0,interior.y0,interior.x1-interior.x0,interior.y1-interior.y0);
+      context.clip(outside,'evenodd');
+    }
+    drawCurve(w,h);
+    context.restore();
+    if(interior){context.fillStyle=lineFill(context,h);context.fillRect(interior.x0,interior.y0,interior.x1-interior.x0,interior.y1-interior.y0);}
+    // Opacity is applied once to the finished layer, so thick overlapping
+    // strokes and the fill do not stack up.
+    if(lineOpacity<1){
+      context.globalCompositeOperation='destination-in';context.fillStyle=`rgba(0,0,0,${lineOpacity})`;
+      context.fillRect(0,0,w,h);context.globalCompositeOperation='source-over';
+    }
+    fadeMiddle(w,h);
+  }
+  fadeBackground(w,h);
+}
+function drawCurve(w,h){
+  context.globalAlpha=1;
+  context.strokeStyle=lineControl.value;context.lineWidth=Number(thicknessControl.value)*CELL*scale;
+  // Square caps and miter joins cover whole cells at turns.
+  context.lineJoin='miter';context.miterLimit=2;context.lineCap='square';
   const low=scrollY/scale-2,high=(scrollY+h)/scale+2;
   if(interpolation==='continuous'){
     const points=morphCurve(mode,W,H,{top:scrollY/scale,height:h/scale,shortSide});
@@ -127,8 +213,7 @@ function draw(){
       segment.push(b);
     }
     flush();
-    if(curveColoring){for(const [bucket,path] of fadeBatches){context.globalAlpha=lineOpacity;context.strokeStyle=palette[bucket];context.stroke(path);}}else context.stroke();
-    fadeMiddle(w,h);
+    if(curveColoring){for(const [bucket,path] of fadeBatches){context.strokeStyle=palette[bucket];context.stroke(path);}}else context.stroke();
     return;
   }
   // Blend adjacent integer subdivision levels using the fractional local
@@ -155,11 +240,10 @@ function draw(){
       batches.get(key).lineTo(b[0]*scale,b[1]*scale-scrollY);
       used.add(key);
     }
-    for(const key of used){context.globalAlpha=lineOpacity*Math.floor(key/129)/64;context.strokeStyle=fadeSpace==='curve'?palette[key%129]:lineControl.value;context.stroke(batches.get(key));}
+    for(const key of used){context.globalAlpha=Math.floor(key/129)/64;context.strokeStyle=fadeSpace==='curve'?palette[key%129]:lineControl.value;context.stroke(batches.get(key));}
   }
   context.globalAlpha=1;
   context.globalCompositeOperation='source-over';
-  fadeMiddle(w,h);
 }
 function schedule(){if(!pending&&!document.hidden)pending=requestAnimationFrame(draw);}
 document.addEventListener('visibilitychange',()=>{
