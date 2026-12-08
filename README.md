@@ -92,3 +92,5 @@ Saved Peano defaults (supersede earlier lists): Height middle, Shorter side, 13%
 Presets change colors only: background, the curve or pattern color (Peano's color 1), and text. Color pairs, opacity and every other setting stay as they are. Light: open #ffffff, filled #d9d9d9, text #15181d. Dark: open #000114, filled #5b594a, text #eef1f6. A preset button is highlighted while those three colors match it.
 
 Peano defaults now use two color pairs (pair 1: #000000, #ffffff; pair 2: #ffffff, #000000) and 4.00/min color time drift (slider range 0–10).
+
+Text fade: the lorem ipsum column stays hidden over the outer 80% of the top and bottom frame strips and fades in over the inner 20%, reaching full opacity at the dense part (both pages).
