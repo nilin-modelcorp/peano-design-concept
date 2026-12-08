@@ -1,5 +1,11 @@
 // Rectangle recursion adapted from Jakub Červený's BSD-2-Clause Gilbert algorithm.
 // See ../GILBERT-LICENSE.txt. Adaptive leaves retain the traversal ordering.
+// Subdivision levels 0…FINEST have cells of 8·2^(FINEST−level) curve units:
+// level FINEST is the 8-unit dense cell, level 0 is 32× larger. spread is
+// how many levels coarser the sparse end is (default 3, an 8× larger cell).
+export const FINEST=5,LEVELS=FINEST+1;
+export function levelOf(densityValue,spread=3){return FINEST-spread*(1-densityValue);}
+export function cellSize(level){return 8*2**(FINEST-level);}
 export const MODES=['bottom','top','height-middle','top-bottom','width-middle','left-right','center','edges'];
 // ramp is the frame width: ramp length as a fraction of the reference length.
 export function density(mode,x,y,width=1,height=1,shortSide=false,ramp=0.25){
@@ -35,11 +41,11 @@ export function buildCurve(mode,width=1024,height=16384,viewport={top:0,height})
     // Only visible regions need fine geometry. Offscreen cells, beyond a
     // one-cell buffer, stay whole: the traversal remains connected.
     const visible=bottom>=viewport.top-64&&top<=viewport.top+viewport.height+64;
-    let refinement=viewport.level ?? 3*density(mode,cx/width,screenY,width,viewport.height,viewport.shortSide,viewport.ramp);
+    let refinement=viewport.level ?? levelOf(density(mode,cx/width,screenY,width,viewport.height,viewport.shortSide,viewport.ramp),viewport.spread);
     // A fixed level is only needed up to the finest level any nearby point
     // uses. The bound is checked only for cells that would otherwise split.
-    if(visible&&viewport.level!==undefined&&viewport.cap&&Math.max(w,h)>64*2**(-refinement))refinement=Math.min(refinement,Math.ceil(viewport.cap(left,top,right,bottom)));
-    const target=visible?64*2**(-refinement):Infinity;
+    if(visible&&viewport.level!==undefined&&viewport.cap&&Math.max(w,h)>cellSize(refinement))refinement=Math.min(refinement,Math.ceil(viewport.cap(left,top,right,bottom)));
+    const target=visible?cellSize(refinement):Infinity;
     // Cells entirely under a solid fill stay whole: they are never seen.
     const hole=viewport.hole;
     const hidden=hole&&left>=hole.left&&right<=hole.right&&top>=hole.top&&bottom<=hole.bottom;
@@ -105,16 +111,17 @@ function solidHole(width,viewport,block){
   return hole.right>hole.left&&hole.bottom>hole.top?hole:null;
 }
 
-// Highest refinement (0–3) used anywhere near a cell for any scroll position
-// sharing this cache block. Morphing at refinement r reads levels floor(r)
+// Highest level (0–FINEST) used anywhere near a cell for any scroll position
+// sharing this cache block. Morphing at level r reads levels floor(r)
 // and floor(r)+1 (weight 0 at integers), and alpha draws level L only where
-// 3·density > L−1, so level L may stop at ceil of this bound. Every mode's
+// its level > L−1, so level L may stop at ceil of this bound. Every mode's
 // density is unimodal or monotone per axis, so its maximum over a rectangle
 // lies at an endpoint or at the axis midpoint.
 function levelCap(width,viewport,block){
-  const {mode,shortSide,ramp=0.25}=viewport;
+  const {mode,shortSide,ramp=0.25,spread=3}=viewport;
   if(!mode)return null;
-  const h=viewport.height,first=Math.floor(viewport.top/block)*block,margin=64;
+  // Morphed points stay within the coarsest cell in use.
+  const h=viewport.height,first=Math.floor(viewport.top/block)*block,margin=cellSize(FINEST-Math.ceil(spread));
   const clamp=v=>Math.max(0,Math.min(1,v));
   const cap=(left,top,right,bottom)=>{
     const ya=(top-margin-first-block)/h,yb=(bottom+margin-first)/h;
@@ -123,9 +130,9 @@ function levelCap(width,viewport,block){
     const ys=[clamp(ya),clamp(yb),clamp(Math.max(ya,Math.min(yb,.5)))],xs=[xa,xb,Math.max(xa,Math.min(xb,.5))];
     let best=0;
     for(const x of xs)for(const y of ys)best=Math.max(best,density(mode,x,y,width,h,shortSide,ramp));
-    return 3*best;
+    return levelOf(best,spread);
   };
-  cap.key=[mode,shortSide,ramp,h].join(',');
+  cap.key=[mode,shortSide,ramp,spread,h].join(',');
   return cap;
 }
 // Union of ascending arrays, without duplicates, in linear time.
@@ -152,7 +159,7 @@ function prepare(width,height,viewport){
   const key=[width,height,top,bottom,hole?Object.values(hole).join(','):'',cap?.key??''].join(':');
   if(preparedCache?.key===key)return preparedCache;
   // The same hole and cap at every level keep shared leaves identical across levels.
-  const curves=Array.from({length:4},(_,level)=>buildCurve('bottom',width,height,{top,height:bottom-top,level,hole,cap}));
+  const curves=Array.from({length:LEVELS},(_,level)=>buildCurve('bottom',width,height,{top,height:bottom-top,level,hole,cap}));
   // Leaf centers per level as flat typed arrays: progress t, x, y.
   const layers=curves.map(({leaves})=>{
     const n=leaves.length,t=new Float64Array(n),x=new Float64Array(n),y=new Float64Array(n);
@@ -164,17 +171,17 @@ function prepare(width,height,viewport){
     return {t,x,y,length:n};
   });
   const parameters=mergeSorted(layers.map(layer=>layer.t));
-  const cursors=[0,0,0,0];
-  const samples=new Float64Array(parameters.length*8);
+  const cursors=new Array(LEVELS).fill(0),stride=2*LEVELS;
+  const samples=new Float64Array(parameters.length*stride);
   const minY=new Float64Array(parameters.length),maxY=new Float64Array(parameters.length);
   for(let i=0;i<parameters.length;i++){
     const t=parameters[i];let low=Infinity,high=-Infinity;
-    for(let level=0;level<4;level++){
+    for(let level=0;level<LEVELS;level++){
       const layer=layers[level],ts=layer.t;
       while(cursors[level]<layer.length-2&&ts[cursors[level]+1]<t)cursors[level]++;
       const a=cursors[level],b=Math.min(a+1,layer.length-1);
       const fraction=ts[b]===ts[a]?0:Math.max(0,Math.min(1,(t-ts[a])/(ts[b]-ts[a])));
-      const offset=i*8+level*2;
+      const offset=i*stride+level*2;
       samples[offset]=layer.x[a]+(layer.x[b]-layer.x[a])*fraction;
       const y=layer.y[a]+(layer.y[b]-layer.y[a])*fraction;
       samples[offset+1]=y;low=Math.min(low,y);high=Math.max(high,y);
@@ -196,7 +203,7 @@ export function morphCurve(mode,width,height,viewport){
   const low=viewport.top-64,high=viewport.top+viewport.height+64;
   let inRun=false;
   for(let i=0;i<count;i++){
-    const offset=i*8;
+    const offset=i*2*LEVELS;
     if(maxY[i]<low||minY[i]>high){
       // null breaks prevent connecting across culled parts of the traversal.
       if(inRun){points.push(null);inRun=false;}
@@ -204,23 +211,23 @@ export function morphCurve(mode,width,height,viewport){
     }
     inRun=true;
     let x=samples[offset],y=samples[offset+1];
-    let r=viewport.morphLevel ?? 3*density(mode,x/width,Math.max(0,Math.min(1,(y-viewport.top)/viewport.height)),width,viewport.height,viewport.shortSide,viewport.ramp);
-    // Solve r = 3·density(position(r)). Both maps are piecewise linear, so
+    let r=viewport.morphLevel ?? levelOf(density(mode,x/width,Math.max(0,Math.min(1,(y-viewport.top)/viewport.height)),width,viewport.height,viewport.shortSide,viewport.ramp),viewport.spread);
+    // Solve r = levelOf(density(position(r))). Both maps are piecewise linear, so
     // secant steps usually land in two or three iterations; the damped
     // fixed-point step is the fallback whenever a secant step leaves [0, 3].
     let previousR=NaN,previousGap=NaN;
     for(let iteration=0;iteration<24;iteration++){
-      const coarse=Math.floor(r),fine=Math.min(3,coarse+1),fraction=r-coarse;
+      const coarse=Math.floor(r),fine=Math.min(FINEST,coarse+1),fraction=r-coarse;
       const a=offset+coarse*2,b=offset+fine*2;
       x=samples[a]+(samples[b]-samples[a])*fraction;
       y=samples[a+1]+(samples[b+1]-samples[a+1])*fraction;
       if(viewport.morphLevel!==undefined)break;
-      const next=3*density(mode,x/width,Math.max(0,Math.min(1,(y-viewport.top)/viewport.height)),width,viewport.height,viewport.shortSide,viewport.ramp);
+      const next=levelOf(density(mode,x/width,Math.max(0,Math.min(1,(y-viewport.top)/viewport.height)),width,viewport.height,viewport.shortSide,viewport.ramp),viewport.spread);
       // 1e-6 subdivision error is far below the renderer's pixel tolerance.
       const gap=next-r;
       if(Math.abs(gap)<1e-6)break;
       let step=gap!==previousGap?r-gap*(r-previousR)/(gap-previousGap):NaN;
-      if(!(step>=0&&step<=3))step=(r+next)/2;
+      if(!(step>=0&&step<=FINEST))step=(r+next)/2;
       previousR=r;previousGap=gap;r=step;
     }
     points.push([x,y,parameters[i]]);

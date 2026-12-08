@@ -1,4 +1,4 @@
-import {subdivisionLayers,density,morphCurve,simplifyPolyline,denseInterior} from './geometry.mjs?v=lean';
+import {subdivisionLayers,density,morphCurve,simplifyPolyline,denseInterior,levelOf,FINEST} from './geometry.mjs?v=sparse';
 const canvas=document.querySelector('#adaptive-curve'),context=canvas.getContext('2d');
 const extent=document.querySelector('#extent');
 const buttons=[...document.querySelectorAll('[data-mode]')];
@@ -8,6 +8,14 @@ const frameControl=document.querySelector('#frame-width');
 const patternDensityControl=document.querySelector('#pattern-density');
 let W=Math.round(1024*Number(patternDensityControl.value)),H=16*W,ramp=Number(frameControl.value)/100;
 frameControl.addEventListener('input',()=>{ramp=Number(frameControl.value)/100;document.querySelector('#frame-width-value').value=`${frameControl.value}%`;schedule();});
+// Sparse size: sparse-end cells are 2^spread times the dense cell.
+const sparseControl=document.querySelector('#sparse-size');
+let spread=Number(sparseControl.value);
+sparseControl.addEventListener('input',()=>{
+  spread=Number(sparseControl.value);
+  document.querySelector('#sparse-size-value').value=`${(2**spread).toFixed(1)}×`;
+  schedule();
+});
 patternDensityControl.addEventListener('input',()=>{
   const value=Number(patternDensityControl.value);
   W=Math.round(1024*value);H=16*W;
@@ -196,7 +204,7 @@ function drawCurve(w,h){
   context.lineJoin='miter';context.miterLimit=2;context.lineCap='square';
   const low=scrollY/scale-2,high=(scrollY+h)/scale+2;
   if(interpolation==='continuous'){
-    const points=morphCurve(mode,W,H,{top:scrollY/scale,height:h/scale,mode,shortSide,ramp,interior:solidInterior(w,h)});
+    const points=morphCurve(mode,W,H,{top:scrollY/scale,height:h/scale,mode,shortSide,ramp,spread,interior:solidInterior(w,h)});
     context.beginPath();
     const curveColoring=fadeSpace==='curve';
     const fadeBatches=new Map();
@@ -229,34 +237,71 @@ function drawCurve(w,h){
     if(curveColoring){for(const [bucket,path] of fadeBatches){context.strokeStyle=palette[bucket];context.stroke(path);}}else context.stroke();
     return;
   }
-  // Blend adjacent integer subdivision levels using the fractional local
-  // level. Additive premultiplied alpha preserves shared line brightness.
-  context.globalCompositeOperation='lighter';
-  const layers=subdivisionLayers(W,H,{top:scrollY/scale,height:h/scale,mode,shortSide,ramp,interior:solidInterior(w,h)});
-  for(let level=0;level<=3;level++){
-    const {points}=layers[level];
-    const batches=new Map();
-    const used=new Set();
-    for(let i=1;i<points.length;i++){
-      const a=points[i-1],b=points[i];
-      if((a[0]===b[0]&&a[1]===b[1])||Math.max(a[1],b[1])<low||Math.min(a[1],b[1])>high)continue;
-      const x=(a[0]+b[0])/(2*W);
-      const y=Math.max(0,Math.min(1,((a[1]+b[1])*scale/2-scrollY)/h));
-      const fractionalLevel=3*density(mode,x,y,w,h,shortSide,ramp);
-      const alpha=Math.max(0,1-Math.abs(fractionalLevel-level));
-      const bucket=Math.round(alpha*64);
-      if(!bucket)continue;
-      const color=fadeSpace==='curve'?curveColor((a[2]+b[2])/2,h):0;
-      const key=bucket*129+color;
-      if(!batches.has(key))batches.set(key,new Path2D());
-      batches.get(key).moveTo(a[0]*scale,a[1]*scale-scrollY);
-      batches.get(key).lineTo(b[0]*scale,b[1]*scale-scrollY);
-      used.add(key);
+  // Each level is drawn opaque into its own layer (so overlapping strokes
+  // never stack: within a level every pixel has one alpha), then masked by a
+  // smooth per-pixel weight max(0, 1−|levelOf(density) − level|). Adjacent weights
+  // sum to one, so adding the masked layers cross-fades levels and lines
+  // shared by both stay fully opaque.
+  const layers=subdivisionLayers(W,H,{top:scrollY/scale,height:h/scale,mode,shortSide,ramp,spread,interior:solidInterior(w,h)});
+  const dpr=canvas.width/w,viewHeight=h/scale;
+  if(levelCanvas.width!==canvas.width||levelCanvas.height!==canvas.height){levelCanvas.width=canvas.width;levelCanvas.height=canvas.height;}
+  for(let level=0;level<=FINEST;level++){
+    // Levels more than one below the sparse end have zero weight everywhere.
+    if(level<=FINEST-spread-1)continue;
+    levelContext.setTransform(1,0,0,1,0,0);levelContext.clearRect(0,0,levelCanvas.width,levelCanvas.height);
+    // Paths are cached in curve units; scrolling only changes the transform.
+    levelContext.setTransform(dpr*scale,0,0,dpr*scale,0,-scrollY*dpr);
+    levelContext.lineWidth=Number(thicknessControl.value)*CELL;levelContext.lineJoin='miter';levelContext.miterLimit=2;levelContext.lineCap='square';
+    const {size,paths}=levelPaths(layers[level],viewHeight);
+    for(const [band,path] of paths){
+      levelContext.strokeStyle=fadeSpace==='curve'?palette[curveColor((band+.5)*size*W,h)]:lineControl.value;
+      levelContext.stroke(path);
     }
-    for(const key of used){context.globalAlpha=Math.floor(key/129)/64;context.strokeStyle=fadeSpace==='curve'?palette[key%129]:lineControl.value;context.stroke(batches.get(key));}
+    levelContext.setTransform(1,0,0,1,0,0);
+    levelContext.globalCompositeOperation='destination-in';
+    levelContext.drawImage(levelWeight(level,w,h),0,0,levelCanvas.width,levelCanvas.height);
+    levelContext.globalCompositeOperation='source-over';
+    context.globalCompositeOperation='lighter';
+    context.setTransform(1,0,0,1,0,0);context.drawImage(levelCanvas,0,0);context.setTransform(dpr,0,0,dpr,0,0);
+    context.globalCompositeOperation='source-over';
   }
-  context.globalAlpha=1;
-  context.globalCompositeOperation='source-over';
+}
+// One level's polyline as Path2D runs in curve units, cached with the
+// geometry. Segments are grouped into 128 progress bands per screen height,
+// matching the palette resolution, so curve-length colors are chosen per band.
+const levelPathCache=new WeakMap();
+function levelPaths(curve,viewHeight){
+  const cached=levelPathCache.get(curve);
+  if(cached?.viewHeight===viewHeight)return cached;
+  const size=viewHeight/128,paths=new Map(),points=curve.points;
+  let runBand=-1,runEnd=-1;
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i];
+    if(a[0]===b[0]&&a[1]===b[1])continue;
+    const band=Math.floor((a[2]+b[2])/(2*W)/size);
+    let path=paths.get(band);
+    if(!path)paths.set(band,path=new Path2D());
+    if(band!==runBand||runEnd!==i-1)path.moveTo(a[0],a[1]);
+    path.lineTo(b[0],b[1]);
+    runBand=band;runEnd=i;
+  }
+  const entry={viewHeight,size,paths};
+  levelPathCache.set(curve,entry);
+  return entry;
+}
+const levelCanvas=document.createElement('canvas'),levelContext=levelCanvas.getContext('2d');
+// Per-level blend weights as cached 256×256 alpha maps, stretched to the window.
+const weightMaps=Array.from({length:FINEST+1},()=>{const c=document.createElement('canvas');c.width=c.height=256;return {canvas:c,key:''};});
+function levelWeight(level,w,h){
+  const map=weightMaps[level],key=[w,h,mode,shortSide,ramp,spread].join(':');
+  if(map.key!==key){
+    const target=map.canvas.getContext('2d'),pixels=target.createImageData(256,256);
+    for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+      pixels.data[(y*256+x)*4+3]=Math.round(255*Math.max(0,1-Math.abs(levelOf(density(mode,(x+.5)/256,(y+.5)/256,w,h,shortSide,ramp),spread)-level)));
+    }
+    target.putImageData(pixels,0,0);map.key=key;
+  }
+  return map.canvas;
 }
 function schedule(){if(!pending&&!document.hidden)pending=requestAnimationFrame(draw);}
 document.addEventListener('visibilitychange',()=>{

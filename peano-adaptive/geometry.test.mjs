@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MODES,morphCurve,subdivisionLayers,density} from './geometry.mjs';
+import {MODES,FINEST,morphCurve,subdivisionLayers,density} from './geometry.mjs';
 const width=1024,height=16384;
 test('nearby scroll frames share bounded prepared geometry',()=>{
   const a=subdivisionLayers(width,height,{top:4097,height:768});
@@ -20,8 +20,8 @@ test('morph is deterministic, finite, and viewport bounded in every mode',()=>{
 });
 test('integer-level transitions stay continuous after caching',()=>{
   const viewport={top:4097,height:768};
-  const a=morphCurve('center',width,height,{...viewport,morphLevel:1.99999});
-  const b=morphCurve('center',width,height,{...viewport,morphLevel:2.00001});
+  const a=morphCurve('center',width,height,{...viewport,morphLevel:3.99999});
+  const b=morphCurve('center',width,height,{...viewport,morphLevel:4.00001});
   assert.equal(a.length,b.length);
   for(let i=0;i<a.length;i++){if(!a[i]){assert.equal(b[i],null);continue;}assert.ok(Math.hypot(a[i][0]-b[i][0],a[i][1]-b[i][1])<.01);}
 });
@@ -61,14 +61,14 @@ test('dense interior is exactly where density reaches one',async()=>{
 test('arbitrary curve widths stay connected with leaves no larger than the target',async()=>{
   const {buildCurve}=await import('./geometry.mjs');
   for(const w of [256,384,500,777,1000,1536,2048]){
-    const curve=buildCurve('center',w,16*w,{top:4*w,height:w,level:3}),{leaves}=curve;
+    const curve=buildCurve('center',w,16*w,{top:4*w,height:w,level:FINEST}),{leaves}=curve;
     assert.ok(curve.points.length===3*leaves.length-2,'polyline builds, so consecutive leaves are adjacent');
     for(const l of leaves)if(l.bottom>=4*w&&l.top<=5*w)assert.ok(Math.max(l.right-l.left,l.bottom-l.top)<=8,`${w}`);
   }
 });
 test('a solid-fill hole coarsens only hidden cells and stays connected',async()=>{
   const {buildCurve}=await import('./geometry.mjs');
-  const viewport={top:4096,height:1024,level:3};
+  const viewport={top:4096,height:1024,level:FINEST};
   const hole={left:200,right:800,top:4300,bottom:4900};
   const plain=buildCurve('center',width,height,viewport).leaves;
   const holedCurve=buildCurve('center',width,height,{...viewport,hole}),holed=holedCurve.leaves;
@@ -99,4 +99,23 @@ test('level caps and offscreen collapse leave every visible point unchanged',()=
     }
     assert.ok(compared>50,`${mode} compared ${compared}`);
   }
+});
+test('sparse size spread: default matches three levels, and other spreads stay connected and visible-exact',()=>{
+  const viewport={top:4097,height:900,shortSide:true,ramp:.19};
+  const a=morphCurve('center',width,height,{...viewport,mode:'center'});
+  const b=morphCurve('center',width,height,{...viewport,mode:'center',spread:3});
+  assert.deepEqual(a,b);
+  for(const spread of [0,1.5,5]){
+    const full=new Map(morphCurve('center',width,height,{...viewport,spread}).filter(Boolean).map(p=>[p[2],p]));
+    const capped=morphCurve('center',width,height,{...viewport,spread,mode:'center'}).filter(Boolean);
+    let compared=0;
+    for(const p of capped){
+      if(p[1]<viewport.top||p[1]>viewport.top+viewport.height)continue;
+      const q=full.get(p[2]);if(!q)continue;compared++;
+      assert.ok(Math.abs(p[0]-q[0])<1e-6&&Math.abs(p[1]-q[1])<1e-6,`spread ${spread}`);
+    }
+    assert.ok(compared>50);
+  }
+  const layers=subdivisionLayers(width,height,{...viewport,mode:'center',spread:5});
+  for(const curve of layers)assert.equal(curve.points.length,3*curve.leaves.length-2);
 });
