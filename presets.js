@@ -35,7 +35,7 @@ function apply(name){
   const preset=PRESETS[name];
   if(!preset)return;
   const colors=pageColors(preset);
-  set(controls.colorCount,1);
+  set(controls.colorCount,0);
   set(controls.background,colors.background);
   for(const input of controls.patterns)set(input,colors.pattern);
   set(controls.opacity,preset.opacity);
@@ -44,7 +44,7 @@ function apply(name){
 }
 // A preset button stays pressed only while the controls still match it.
 function markActive(){
-  const active=Object.entries(PRESETS).find(([,p])=>controls.background.value===pageColors(p).background&&controls.patterns[0].value===pageColors(p).pattern&&Number(controls.opacity.value)===p.opacity&&controls.text.value===p.text&&(!controls.colorCount||controls.colorCount.value==='1'))?.[0];
+  const active=Object.entries(PRESETS).find(([,p])=>controls.background.value===pageColors(p).background&&controls.patterns[0].value===pageColors(p).pattern&&Number(controls.opacity.value)===p.opacity&&controls.text.value===p.text&&(!controls.colorCount||controls.colorCount.value==='0'))?.[0];
   for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.preset===active));
 }
 for(const button of buttons)button.addEventListener('click',()=>{
