@@ -15,7 +15,8 @@ const STORAGE_KEY='pattern-color-preset';
 const controls={
   background:document.querySelector('#background-color'),
   // Peano colors its curve from the palette; Cantor and Peano's Solid color use #line-color.
-  patterns:[document.querySelector('#curve-color-1'),document.querySelector('#line-color')].filter(Boolean),
+  // Cantor's layer colors all take the preset's pattern color.
+  patterns:[document.querySelector('#curve-color-1'),document.querySelector('#line-color'),...document.querySelectorAll('[data-layer-color] input')].filter((input,i,all)=>input&&all.indexOf(input)===i),
   text:document.querySelector('#text-color'),
 };
 const buttons=[...document.querySelectorAll('[data-preset]')];

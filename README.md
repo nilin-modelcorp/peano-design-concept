@@ -102,3 +102,7 @@ Branding (`branding.js`) is the first section of the article on both pages, abov
 The page switcher and settings panels are tooling, so they use quiet neutral grays (panel #1d1e21, selected #3a3c41, sliders #8e9198) instead of accent colors.
 
 In height modes (Bottom, Top, Height middle, Top + bottom) the text column's side margin is independent of the pattern's frame: the pattern varies only vertically, so the text keeps its own width (up to 38rem, with 24px padding). Width and 2D modes still inset the text by the side frame. Both pages.
+
+Cantor layer colors: each depth copy (layer) has its own color, Layer 1 (front, `#line-color`) through Layer 8, shown up to the Depth copies count. The shader blends layer colors by each layer's coverage weight, so equal colors look exactly like the old single pattern color (the default: all #5b594a). Presets set every layer to the preset's pattern color.
+
+Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
