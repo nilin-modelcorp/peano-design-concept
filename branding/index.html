@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Branding</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../shared.css?v=branding">
+<style>
+html{background:#fff}
+body{margin:0;color:#15181d;font:18px/1.6 "Schibsted Grotesk",system-ui,sans-serif}
+main{max-width:60rem;margin:0 auto;padding:120px 32px 96px;display:grid;gap:96px}
+.motif{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:56px;align-items:center}
+.figure{aspect-ratio:1;border:1px solid #d5d8dd;background:#fafafa;padding:22px;box-sizing:border-box}
+.figure svg{display:block;width:100%;height:100%}
+.name{margin:0 0 10px;font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#6b7280}
+h2{margin:0 0 18px;font-size:2.4rem;font-weight:600;letter-spacing:-.02em;line-height:1.1}
+.motif p:last-child{margin:0;max-width:30rem;color:#3b4250}
+@media(max-width:700px){main{padding-top:88px;gap:72px}.motif{grid-template-columns:1fr;gap:28px}.figure{max-width:300px}}
+</style>
+</head>
+<body>
+<nav class="study-nav" aria-label="Pattern"><a href="/peano-adaptive/">Peano</a><a href="/cantor-adaptive/">Cantor 2D</a><a href="/branding/" aria-current="page">Branding</a></nav>
+<main>
+  <section class="motif">
+    <div class="figure"><svg id="peano" viewBox="0 0 27 27" role="img" aria-label="Peano curve filling a square"></svg></div>
+    <div>
+      <p class="name">Peano</p>
+      <h2>Cover more ground</h2>
+      <p>The Peano curve covers an n-dimensional space in finite time.</p>
+    </div>
+  </section>
+  <section class="motif">
+    <div class="figure"><svg id="cantor" viewBox="0 0 1 1" role="img" aria-label="Two-dimensional Cantor set in a square"></svg></div>
+    <div>
+      <p class="name">Cantor</p>
+      <h2>Lightweight performance</h2>
+      <p>The Cantor set has uncountably many points, but its volume is 0.</p>
+    </div>
+  </section>
+</main>
+<script>
+const SVG='http://www.w3.org/2000/svg';
+// Peano curve on a 3^n grid: the base-3 digits of the step index split into
+// x and y digits, each flipped (d → 2−d) by the parity of the other axis's
+// earlier digits. Every step moves to a neighboring cell.
+function peano(n){
+  const points=[],size=3**n;
+  for(let t=0;t<size*size;t++){
+    const d=[];let v=t;
+    for(let i=0;i<2*n;i++){d.unshift(v%3);v=Math.floor(v/3);}
+    let x=0,y=0,sumX=0,sumY=0;
+    for(let j=0;j<n;j++){
+      const a=d[2*j],b=d[2*j+1];
+      x=x*3+(sumY%2?2-a:a);sumX+=a;
+      y=y*3+(sumX%2?2-b:b);sumY+=b;
+    }
+    points.push([x+.5,26.5-y]);
+  }
+  return points;
+}
+const curve=document.createElementNS(SVG,'polyline');
+curve.setAttribute('points',peano(3).map(p=>p.join(',')).join(' '));
+Object.assign(curve.style,{fill:'none',stroke:'#15181d',strokeWidth:'.42',strokeLinejoin:'miter',strokeLinecap:'square'});
+document.querySelector('#peano').append(curve);
+
+// 2D Cantor set (Cantor dust): keep the four corner squares of each 3×3
+// split, four levels deep.
+const cantor=document.querySelector('#cantor');
+(function split(x,y,size,depth){
+  if(!depth){
+    const square=document.createElementNS(SVG,'rect');
+    for(const [k,v] of Object.entries({x,y,width:size,height:size,fill:'#15181d'}))square.setAttribute(k,v);
+    cantor.append(square);return;
+  }
+  const third=size/3;
+  for(const dx of [0,2])for(const dy of [0,2])split(x+dx*third,y+dy*third,third,depth-1);
+})(0,0,1,4);
+</script>
+</body>
+</html>

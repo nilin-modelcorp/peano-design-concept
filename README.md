@@ -94,3 +94,7 @@ Presets change colors only: background, the curve or pattern color (Peano's colo
 Peano defaults now use two color pairs (pair 1: #000000, #ffffff; pair 2: #ffffff, #000000) and 4.00/min color time drift (slider range 0–10).
 
 Text fade: the lorem ipsum column stays hidden over the outer 80% of the top and bottom frame strips and fades in over the inner 20%, reaching full opacity at the dense part (both pages).
+
+Peano default pairs: pair 1 #9c9c9c, #ffffff; pair 2 #ffffff, #9c9c9c.
+
+Branding page (`/branding/`, third tab in the page switcher): two motifs, each a square figure beside its text. Peano: an order-3 Peano curve (27×27, the classic 3×3 serpentine construction), "Cover more ground — The Peano curve covers an n-dimensional space in finite time." Cantor: a 2D Cantor set (Cantor dust, four levels), "Lightweight performance — The Cantor set has uncountably many points, but its volume is 0." Figures are generated SVG; the layout stacks on narrow screens.
