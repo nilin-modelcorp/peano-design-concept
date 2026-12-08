@@ -91,18 +91,22 @@ function peanoFigure(){
   return canvas;
 }
 // 2D Cantor set (Cantor dust): keep the four corner squares of each 3×3
-// split, four levels deep.
+// split, four levels deep. The coarser levels' squares are drawn faintly
+// underneath; they stack, so each nested level reads a shade darker.
+const CANTOR_DEPTH=4,COARSE_ALPHA=.08;
 function cantorFigure(){
   const figure=svg('0 0 1 1','Two-dimensional Cantor set in a square');
   (function split(x,y,size,depth){
-    if(!depth){
+    if(depth<CANTOR_DEPTH){
       const square=document.createElementNS(SVG,'rect');
       for(const [k,v] of Object.entries({x,y,width:size,height:size}))square.setAttribute(k,v);
-      figure.append(square);return;
+      if(depth)square.setAttribute('fill-opacity',COARSE_ALPHA);
+      figure.append(square);
     }
+    if(!depth)return;
     const third=size/3;
     for(const dx of [0,2])for(const dy of [0,2])split(x+dx*third,y+dy*third,third,depth-1);
-  })(0,0,1,4);
+  })(0,0,1,CANTOR_DEPTH);
   return figure;
 }
 function motif(figure,name,headline,text){
@@ -119,7 +123,7 @@ export function brandingSection(){
   section.className='branding';
   section.append(
     motif(peanoFigure(),'Peano','Cover more ground','The Peano curve covers an n-dimensional space in finite time. It represents our agents covering the vast space of possibilities or possible security vulnerabilities.'),
-    motif(cantorFigure(),'Cantor','Lightweight performance','The Cantor set has uncountably many points, but its volume is 0. It represents how Cant0r is lightweight but has a lot of knowledge and capabilities.'),
+    motif(cantorFigure(),'Cantor','Lightweight, yet deep','The Cantor set has uncountably many points, but its volume is 0. It represents how Cant0r is lightweight but has a depth of knowledge and capabilities.'),
   );
   return section;
 }
