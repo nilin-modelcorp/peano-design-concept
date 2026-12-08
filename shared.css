@@ -9,7 +9,7 @@
 .lipsum .brand-motif{display:grid;grid-template-columns:150px minmax(0,1fr);gap:32px;align-items:center}
 .lipsum .brand-figure{aspect-ratio:1;padding:12px;box-sizing:border-box;border:1px solid color-mix(in srgb,currentColor 18%,transparent)}
 .lipsum .brand-figure svg{display:block;width:100%;height:100%;fill:currentColor}
-.lipsum .brand-curve{fill:none;stroke:currentColor;stroke-width:.42;stroke-linejoin:miter;stroke-linecap:square}
+.lipsum .brand-figure canvas{position:static;display:block;width:100%;height:auto;aspect-ratio:1;pointer-events:auto}
 .lipsum .brand-name{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
 .lipsum .brand-motif h2{margin:0 0 8px;font-size:1.6rem;line-height:1.15}
 .lipsum .brand-motif p:last-child{margin:0}

@@ -106,3 +106,5 @@ In height modes (Bottom, Top, Height middle, Top + bottom) the text column's sid
 Cantor layer colors: each depth copy (layer) has its own color, Layer 1 (front, `#line-color`) through Layer 8, shown up to the Depth copies count. The shader blends layer colors by each layer's coverage weight, so equal colors look exactly like the old single pattern color (the default: all #5b594a). Presets set every layer to the preset's pattern color.
 
 Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
+
+- Branding Peano figure: a canvas animation of a 54×54 Peano loop (four order-3 curves, so twice the old density). The line is 0.9 of a cell wide (≈90% fill) in light gray. A black dot leads the tip, about 16 s per lap. Each fade step clears what it covers before it is drawn, so overlapping segment ends never stack into dark specks. The trail stays solid for 60% of a lap, then fades out, so each new lap fills in over the fading old one. It animates only while on screen. With reduced motion it shows the full curve, still.
