@@ -84,6 +84,9 @@ let mode=7,shortSideRamps=1,pending=0;
 const middleFadeControl=document.querySelector('#middle-fade');
 middleFadeControl.addEventListener('input',()=>{document.querySelector('#middle-fade-value').value=`${middleFadeControl.value}%`;schedule();});
 const copiesControl=document.querySelector('#depth-copies');
+// The page scrolls at normal speed; the pattern follows at this fraction.
+const speedControl=document.querySelector('#pattern-speed');
+speedControl.addEventListener('input',()=>{document.querySelector('#pattern-speed-value').value=`${Number(speedControl.value).toFixed(2)}×`;schedule();});
 const blockControl=document.querySelector('#block-count');
 const bg=document.querySelector('#background-color'),color=document.querySelector('#line-color'),alpha=document.querySelector('#line-opacity');
 function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);}
@@ -91,8 +94,10 @@ function draw(){
  pending=0;const ratio=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;
  const width=Math.round(w*ratio),height=Math.round(h*ratio);
  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);}
- const extent=document.querySelector('#extent'),size=`${w*16}px`;if(extent.style.height!==size)extent.style.height=size;
- gl.uniform2f(uniforms.resolution,width,height);gl.uniform1f(uniforms.pixelRatio,ratio);gl.uniform1f(uniforms.scrollOffset,scrollY);
+ // Frame size for the text column (lipsum.js): quarter-length ramps.
+ const reference=shortSideRamps?Math.min(w,h):null,root=document.documentElement.style;
+ root.setProperty('--frame-x',`${.25*(reference??w)}px`);root.setProperty('--frame-y',`${.25*(reference??h)}px`);root.setProperty('--view-h',`${h}px`);
+ gl.uniform2f(uniforms.resolution,width,height);gl.uniform1f(uniforms.pixelRatio,ratio);gl.uniform1f(uniforms.scrollOffset,scrollY*Number(speedControl.value));
  gl.uniform1i(uniforms.copies,Number(copiesControl.value));
  gl.uniform1f(uniforms.blocks,Number(blockControl.value));
  gl.uniform1f(uniforms.middleFade,Number(middleFadeControl.value)/100);
@@ -107,7 +112,7 @@ for(const button of rampButtons)button.addEventListener('click',()=>{shortSideRa
 copiesControl.addEventListener('input',()=>{document.querySelector('#depth-copies-value').value=copiesControl.value;schedule();});
 blockControl.addEventListener('input',()=>{document.querySelector('#block-count-value').value=blockControl.value;schedule();});
 for(const input of [bg,color,alpha])input.addEventListener('input',()=>{document.querySelector('#opacity-value').value=`${alpha.value}%`;schedule();});
-for(const button of document.querySelectorAll('[data-jump]'))button.addEventListener('click',()=>scrollTo(0,Math.max(0,innerWidth*16-innerHeight)*Number(button.dataset.jump)));
+for(const button of document.querySelectorAll('[data-jump]'))button.addEventListener('click',()=>scrollTo(0,Math.max(0,document.documentElement.scrollHeight-innerHeight)*Number(button.dataset.jump)));
 addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);document.addEventListener('visibilitychange',()=>{if(document.hidden&&pending){cancelAnimationFrame(pending);pending=0;}else schedule();});
 canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();if(pending)cancelAnimationFrame(pending);pending=0;});
 canvas.addEventListener('webglcontextrestored',()=>location.reload());

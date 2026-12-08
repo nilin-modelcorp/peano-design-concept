@@ -1,6 +1,5 @@
-import {subdivisionLayers,density,morphCurve,simplifyPolyline,denseInterior,levelOf,FINEST} from './geometry.mjs?v=sparse';
+import {subdivisionLayers,density,morphCurve,simplifyPolyline,denseInterior,levelOf,FINEST} from './geometry.mjs?v=defaults3';
 const canvas=document.querySelector('#adaptive-curve'),context=canvas.getContext('2d');
-const extent=document.querySelector('#extent');
 const buttons=[...document.querySelectorAll('[data-mode]')];
 // Curve domain: W units across the window, 16 widths tall. Pattern density
 // scales W, so finest cells (8 units) shrink or grow on screen.
@@ -8,6 +7,9 @@ const frameControl=document.querySelector('#frame-width');
 const patternDensityControl=document.querySelector('#pattern-density');
 let W=Math.round(1024*Number(patternDensityControl.value)),H=16*W,ramp=Number(frameControl.value)/100;
 frameControl.addEventListener('input',()=>{ramp=Number(frameControl.value)/100;document.querySelector('#frame-width-value').value=`${frameControl.value}%`;schedule();});
+const speedControl=document.querySelector('#pattern-speed');
+let patternY=0;
+speedControl.addEventListener('input',()=>{document.querySelector('#pattern-speed-value').value=`${Number(speedControl.value).toFixed(2)}×`;schedule();});
 // Sparse size: sparse-end cells are 2^spread times the dense cell.
 const sparseControl=document.querySelector('#sparse-size');
 let spread=Number(sparseControl.value);
@@ -48,7 +50,7 @@ for(const control of [lineControl,opacityControl])control.addEventListener('inpu
   document.querySelector('#opacity-value').value=`${opacityControl.value}%`;
   schedule();
 });
-let mode='center',interpolation='continuous',shortSide=true,fadeSpace='curve',scale=1,pending=0;
+let mode='height-middle',interpolation='continuous',shortSide=true,fadeSpace='curve',scale=1,pending=0;
 const interpolationButtons=[...document.querySelectorAll('[data-interpolation]')];
 for(const button of interpolationButtons)button.addEventListener('click',()=>{
   interpolation=button.dataset.interpolation;
@@ -87,7 +89,7 @@ function updateColorControls(){
 for(const control of [countControl,...paletteControls])control.addEventListener('input',updatePalette);
 for(const button of fadeButtons)button.addEventListener('click',()=>{fadeSpace=button.dataset.fadeSpace;fadeButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));updateColorControls();schedule();});
 function curveColor(progress,h){
-  const t=(progress/W-scrollY/scale)/(h/scale);
+  const t=(progress/W-patternY/scale)/(h/scale);
   return Math.round(128*Math.max(0,Math.min(1,t)));
 }
 updatePalette();updateColorControls();
@@ -141,7 +143,7 @@ function interiorRect(w,h){
   if(!box)return null;
   // Snap to the finest cell grid so the fill edge meets the cell edges.
   const x=f=>f<=0?-CELL*scale:f>=1?w+CELL*scale:Math.round(f*W/CELL)*CELL*scale;
-  const y=f=>f<=0?-CELL*scale:f>=1?h+CELL*scale:Math.round((scrollY+f*h)/scale/CELL)*CELL*scale-scrollY;
+  const y=f=>f<=0?-CELL*scale:f>=1?h+CELL*scale:Math.round((patternY+f*h)/scale/CELL)*CELL*scale-patternY;
   const rect={x0:x(box.x0),x1:x(box.x1),y0:y(box.y0),y1:y(box.y1)};
   return rect.x1>rect.x0&&rect.y1>rect.y0?rect:null;
 }
@@ -168,8 +170,10 @@ function draw(){
   pending=0;
   const dpr=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;
   scale=w/W;
-  const contentHeight=`${H*scale}px`;
-  if(extent.style.height!==contentHeight)extent.style.height=contentHeight;
+  // The page scrolls at normal speed; the pattern follows at a fraction of
+  // it, stopping at the end of the tall rectangle.
+  patternY=Math.min(scrollY*Number(speedControl.value),Math.max(0,H*scale-h));
+  publishFrame(w,h);
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   }
@@ -202,9 +206,9 @@ function drawCurve(w,h){
   context.strokeStyle=lineControl.value;context.lineWidth=Number(thicknessControl.value)*CELL*scale;
   // Square caps and miter joins cover whole cells at turns.
   context.lineJoin='miter';context.miterLimit=2;context.lineCap='square';
-  const low=scrollY/scale-2,high=(scrollY+h)/scale+2;
+  const low=patternY/scale-2,high=(patternY+h)/scale+2;
   if(interpolation==='continuous'){
-    const points=morphCurve(mode,W,H,{top:scrollY/scale,height:h/scale,mode,shortSide,ramp,spread,interior:solidInterior(w,h)});
+    const points=morphCurve(mode,W,H,{top:patternY/scale,height:h/scale,mode,shortSide,ramp,spread,interior:solidInterior(w,h)});
     context.beginPath();
     const curveColoring=fadeSpace==='curve';
     const fadeBatches=new Map();
@@ -217,11 +221,11 @@ function drawCurve(w,h){
             const a=clean[i-1],b=clean[i];
             const bucket=curveColor((a[2]+b[2])/2,h);
             if(!fadeBatches.has(bucket))fadeBatches.set(bucket,new Path2D());
-            const path=fadeBatches.get(bucket);path.moveTo(a[0]*scale,a[1]*scale-scrollY);path.lineTo(b[0]*scale,b[1]*scale-scrollY);
+            const path=fadeBatches.get(bucket);path.moveTo(a[0]*scale,a[1]*scale-patternY);path.lineTo(b[0]*scale,b[1]*scale-patternY);
           }
         }else{
-          context.moveTo(clean[0][0]*scale,clean[0][1]*scale-scrollY);
-          for(let i=1;i<clean.length;i++)context.lineTo(clean[i][0]*scale,clean[i][1]*scale-scrollY);
+          context.moveTo(clean[0][0]*scale,clean[0][1]*scale-patternY);
+          for(let i=1;i<clean.length;i++)context.lineTo(clean[i][0]*scale,clean[i][1]*scale-patternY);
         }
       }
       segment=[];
@@ -242,7 +246,7 @@ function drawCurve(w,h){
   // smooth per-pixel weight max(0, 1−|levelOf(density) − level|). Adjacent weights
   // sum to one, so adding the masked layers cross-fades levels and lines
   // shared by both stay fully opaque.
-  const layers=subdivisionLayers(W,H,{top:scrollY/scale,height:h/scale,mode,shortSide,ramp,spread,interior:solidInterior(w,h)});
+  const layers=subdivisionLayers(W,H,{top:patternY/scale,height:h/scale,mode,shortSide,ramp,spread,interior:solidInterior(w,h)});
   const dpr=canvas.width/w,viewHeight=h/scale;
   if(levelCanvas.width!==canvas.width||levelCanvas.height!==canvas.height){levelCanvas.width=canvas.width;levelCanvas.height=canvas.height;}
   for(let level=0;level<=FINEST;level++){
@@ -250,7 +254,7 @@ function drawCurve(w,h){
     if(level<=FINEST-spread-1)continue;
     levelContext.setTransform(1,0,0,1,0,0);levelContext.clearRect(0,0,levelCanvas.width,levelCanvas.height);
     // Paths are cached in curve units; scrolling only changes the transform.
-    levelContext.setTransform(dpr*scale,0,0,dpr*scale,0,-scrollY*dpr);
+    levelContext.setTransform(dpr*scale,0,0,dpr*scale,0,-patternY*dpr);
     levelContext.lineWidth=Number(thicknessControl.value)*CELL;levelContext.lineJoin='miter';levelContext.miterLimit=2;levelContext.lineCap='square';
     const {size,paths}=levelPaths(layers[level],viewHeight);
     for(const [band,path] of paths){
@@ -303,6 +307,17 @@ function levelWeight(level,w,h){
   }
   return map.canvas;
 }
+// Frame size in pixels, for the text column (lipsum.js): it sits inside the
+// side frames and fades across the top and bottom ones.
+let frameKey='';
+function publishFrame(w,h){
+  const reference=Math.min(w,h),x=ramp*(shortSide?reference:w),y=ramp*(shortSide?reference:h);
+  const key=`${x}:${y}:${h}`;
+  if(key===frameKey)return;
+  frameKey=key;
+  const root=document.documentElement.style;
+  root.setProperty('--frame-x',`${x}px`);root.setProperty('--frame-y',`${y}px`);root.setProperty('--view-h',`${h}px`);
+}
 function schedule(){if(!pending&&!document.hidden)pending=requestAnimationFrame(draw);}
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&pending){cancelAnimationFrame(pending);pending=0;}
@@ -315,6 +330,6 @@ for(const button of buttons)button.addEventListener('click',()=>{
   rebuild();
 });
 for(const button of document.querySelectorAll('[data-jump]'))button.addEventListener('click',()=>{
-  scrollTo({top:Math.max(0,H*scale-innerHeight)*Number(button.dataset.jump),behavior:'instant'});
+  scrollTo({top:Math.max(0,document.documentElement.scrollHeight-innerHeight)*Number(button.dataset.jump),behavior:'instant'});
 });
 addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);rebuild();
