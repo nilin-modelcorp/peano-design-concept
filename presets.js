@@ -7,7 +7,9 @@
 // A preset sets the page's own controls and fires their input events, so
 // each page updates exactly as if the user had changed them.
 export const PRESETS={
-  light:{open:'#ffffff',filled:'#d9d9d9',text:'#15181d'},
+  // Light Peano draws on white instead of #d9d9d9 (as the website does), so
+  // no gray shows between the curve's lines. Cantor keeps #d9d9d9 blocks.
+  light:{open:'#ffffff',filled:'#d9d9d9',peanoBackground:'#ffffff',text:'#15181d'},
   dark:{open:'#000114',filled:'#5b594a',text:'#eef1f6'},
 };
 const peano=Boolean(document.querySelector('#curve-color-1'));
@@ -28,7 +30,7 @@ function set(input,value){
 }
 // The preset's colors as this page's background and pattern colors.
 function pageColors(preset){
-  return peano?{background:preset.filled,pattern:preset.open}:{background:preset.open,pattern:preset.filled};
+  return peano?{background:preset.peanoBackground??preset.filled,pattern:preset.open}:{background:preset.open,pattern:preset.filled};
 }
 function apply(name){
   const preset=PRESETS[name];

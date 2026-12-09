@@ -7,10 +7,12 @@
 /* Branding (branding.js), first in the article; figures use the text color. */
 .lipsum .branding{display:grid;gap:56px;margin:0 0 96px}
 .lipsum .brand-motif{display:grid;grid-template-columns:150px minmax(0,1fr);gap:32px;align-items:center}
-.lipsum .brand-figure{aspect-ratio:1;padding:12px;box-sizing:border-box;border:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.lipsum .brand-figure{aspect-ratio:1}
+/* Flipped motif: text left, figure right. */
+.lipsum .brand-flip{grid-template-columns:minmax(0,1fr) 150px}.lipsum .brand-flip .brand-figure{order:2}
 .lipsum .brand-figure svg{display:block;width:100%;height:100%;fill:currentColor}
 .lipsum .brand-figure canvas{position:static;display:block;width:100%;height:auto;aspect-ratio:1;pointer-events:auto}
 .lipsum .brand-name{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
 .lipsum .brand-motif h2{margin:0 0 8px;font-size:1.6rem;line-height:1.15}
 .lipsum .brand-motif p:last-child{margin:0}
-@media(max-width:500px){.lipsum .brand-motif{grid-template-columns:1fr;gap:16px}.lipsum .brand-figure{width:150px}}
+@media(max-width:500px){.lipsum .brand-motif{grid-template-columns:1fr;gap:16px}.lipsum .brand-flip .brand-figure{order:0}.lipsum .brand-figure{width:150px}}

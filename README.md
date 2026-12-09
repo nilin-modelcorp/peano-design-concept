@@ -107,4 +107,10 @@ Cantor layer colors: each depth copy (layer) has its own color, Layer 1 (front, 
 
 Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
 
-- Branding Peano figure: a canvas animation of a 54×54 Peano loop (four order-3 curves, so twice the old density). The line is 0.9 of a cell wide (≈90% fill) in light gray. A black dot leads the tip, about 16 s per lap. Each fade step clears what it covers before it is drawn, so overlapping segment ends never stack into dark specks. The trail stays solid for 60% of a lap, then fades out, so each new lap fills in over the fading old one. It animates only while on screen. With reduced motion it shows the full curve, still.
+- Branding Peano figure: a canvas animation of a 54×54 Peano loop (four order-3 curves, so twice the old density). The line is 0.9 of a cell wide (≈90% fill) in light gray. About 16 s per lap. Each fade step clears what it covers before it is drawn, so overlapping segment ends never stack into dark specks. The trail stays solid for 60% of a lap, then fades out, so each new lap fills in over the fading old one. It animates only while on screen. With reduced motion it shows the full curve, still.
+
+- Branding Cantor figure: ported from the website (modelcorp/website PR 37, `CantorFigure.tsx`). It's a six-level 2D Cantor set, each square keeping [0, 2/5] and [3/5, 1] of each side. Levels fade in coarsest first, one every 375 ms. Each holds, then fades out (coarser levels fainter and slower), so the set seems to resolve; the cycles overlap. It's drawn on a canvas in the text color.
+- The Light preset now gives Peano a white background instead of #d9d9d9, as the website does, so no gray shows between the curve's lines. Cantor's light blocks stay #d9d9d9.
+- The branding figures have no border box; the Peano animation has no tip dot.
+- Peano branding snakes overlap: a new one starts every 0.6 lap.
+- The Cantor branding motif is flipped: text left, figure right (stacked figure-first on phones).

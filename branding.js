@@ -36,10 +36,11 @@ function peanoLoop(){
   }
   return path;
 }
-// Animated Peano figure: the curve draws itself in light gray, a dark dot
-// at its tip. The trail stays solid for most of a lap, then fades out
-// just ahead of the tip, so each new lap fills in over the fading old one.
-const LAP=16000,SOLID=.6,FADE_STEPS=24,CELLS=54,LINE=.9;
+// Animated Peano figure: snakes draw the curve in light gray, each taking
+// LAP ms to cross the square. A new snake starts every SPAWN ms, before
+// the last one finishes, so they overlap. Each cell stays solid for SOLID of
+// the time between snakes, then fades out just before the next one arrives.
+const LAP=16000,SPAWN=LAP*.6,SOLID=.6,FADE_STEPS=24,CELLS=54,LINE=.9;
 function peanoFigure(){
   const canvas=document.createElement('canvas');
   canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Peano curve filling a square');
@@ -50,17 +51,21 @@ function peanoFigure(){
     frame=0;
     const box=canvas.clientWidth,dpr=Math.min(devicePixelRatio||1,2);
     if(!box)return;
-    if(canvas.width!==Math.round(box*dpr)){canvas.width=canvas.height=Math.round(box*dpr);}
+    // Check both sides: a fresh canvas is 300×150, so width alone can match.
+    const side=Math.round(box*dpr);
+    if(canvas.width!==side||canvas.height!==side)canvas.width=canvas.height=side;
     const cell=canvas.width/CELLS;
     context.setTransform(cell,0,0,cell,0,0);context.clearRect(0,0,CELLS,CELLS);
     const [r,g,b]=getComputedStyle(canvas).color.match(/[\d.]+/g).map(Number);
     context.lineWidth=LINE;context.lineCap='square';context.lineJoin='miter';
-    // Head position in steps; reduced motion shows the whole curve, still.
-    const head=still.matches?n:((now-start)/LAP%1)*n;
-    // Group segments by age bucket: solid for SOLID of a lap, then fading.
+    // Time since segment i was last passed: snakes pass it every SPAWN ms,
+    // the first at i/n of a lap. (Shifted a lap so all have been passed.)
+    // Reduced motion shows the whole curve, still.
+    const t=now-start+LAP;
+    // Group segments by age bucket: solid for SOLID, then fading.
     const paths=Array.from({length:FADE_STEPS+1},()=>new Path2D());
     for(let i=0;i<n;i++){
-      const age=still.matches?0:((head-i-1)%n+n)%n/n;
+      const age=still.matches?0:((t-(i+1)/n*LAP)%SPAWN+SPAWN)%SPAWN/SPAWN;
       const step=age<SOLID?0:Math.ceil((age-SOLID)/(1-SOLID)*FADE_STEPS);
       if(step>FADE_STEPS)continue;
       const a=path[i],c=path[(i+1)%n];
@@ -74,12 +79,6 @@ function peanoFigure(){
       context.strokeStyle=`rgba(${r},${g},${b},${.22*(1-step/FADE_STEPS)})`;
       context.stroke(paths[step]);
     }
-    if(!still.matches){
-      // Tip: interpolated between path points, so it glides.
-      const i=Math.floor(head)%n,f=head-Math.floor(head),a=path[i],c=path[(i+1)%n];
-      context.fillStyle='#000';
-      context.beginPath();context.arc(a[0]+(c[0]-a[0])*f,a[1]+(c[1]-a[1])*f,1.2,0,2*Math.PI);context.fill();
-    }
     schedule();
   }
   function schedule(){if(!frame&&visible&&!document.hidden&&!still.matches)frame=requestAnimationFrame(draw);}
@@ -90,28 +89,89 @@ function peanoFigure(){
   new ResizeObserver(()=>requestAnimationFrame(draw)).observe(canvas);
   return canvas;
 }
-// 2D Cantor set (Cantor dust): keep the four corner squares of each 3×3
-// split, four levels deep. The coarser levels' squares are drawn faintly
-// underneath; they stack, so each nested level reads a shade darker.
-const CANTOR_DEPTH=4,COARSE_ALPHA=.08;
-function cantorFigure(){
-  const figure=svg('0 0 1 1','Two-dimensional Cantor set in a square');
-  (function split(x,y,size,depth){
-    if(depth<CANTOR_DEPTH){
-      const square=document.createElementNS(SVG,'rect');
-      for(const [k,v] of Object.entries({x,y,width:size,height:size}))square.setAttribute(k,v);
-      if(depth)square.setAttribute('fill-opacity',COARSE_ALPHA);
-      figure.append(square);
-    }
-    if(!depth)return;
-    const third=size/3;
-    for(const dx of [0,2])for(const dy of [0,2])split(x+dx*third,y+dy*third,third,depth-1);
-  })(0,0,1,CANTOR_DEPTH);
-  return figure;
+// 2D Cantor set (Cantor dust), as on the website (modelcorp/website PR 37,
+// CantorFigure.tsx): six levels, each square keeping [0,2/5] and [3/5,1] of
+// each side, i.e. four corner squares 2/5 its size with a 1/5 gap.
+// Animated: levels appear coarsest first, one every STEP_MS. Each fades in,
+// holds, then fades out (coarser levels slower and fainter) as finer levels
+// arrive, so the set seems to resolve. Cycles overlap without a gap.
+// Reduced motion shows every level at its peak alpha.
+const LEVELS=6,KEEP=2/5,OFFSETS=[0,3/5];
+const MAX_ALPHA=[.04,.08,.15,.28,.55,1];
+const FADE_OUT=[4.4,3.8,3.2,2.6,2,1.6]; // in steps
+const STEP_MS=375,FADE_IN=.8,HOLD=.6,CYCLE=LEVELS;
+function levelSquares(level){
+  let squares=[{x:0,y:0,size:1}];
+  for(let i=0;i<level;i++)squares=squares.flatMap(({x,y,size})=>OFFSETS.flatMap(dx=>OFFSETS.map(dy=>({x:x+dx*size,y:y+dy*size,size:size*KEEP}))));
+  return squares;
 }
-function motif(figure,name,headline,text){
+const LEVEL_SQUARES=Array.from({length:LEVELS},(_,i)=>levelSquares(i+1));
+const smooth=t=>t*t*(3-2*t);
+function envelope(age,fadeOut){
+  if(age<=0)return 0;
+  if(age<FADE_IN)return smooth(age/FADE_IN);
+  const out=age-FADE_IN-HOLD;
+  if(out<=0)return 1;
+  return out<fadeOut?1-smooth(out/fadeOut):0;
+}
+function cantorFigure(){
+  const canvas=document.createElement('canvas');
+  canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Two-dimensional Cantor set in a square');
+  const context=canvas.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)');
+  let frame=0,visible=true,elapsed=0,last=0,layers=[],layerKey='';
+  // Each level is drawn once into its own bitmap (text color, pixel size);
+  // a frame only layers the six bitmaps at their alphas.
+  function buildLayers(){
+    const dpr=Math.min(devicePixelRatio||1,2),size=Math.round(canvas.clientWidth*dpr),color=getComputedStyle(canvas).color,key=`${size}:${color}`;
+    if(key===layerKey||!size)return;
+    layerKey=key;canvas.width=canvas.height=size;
+    layers=LEVEL_SQUARES.map(squares=>{
+      const layer=document.createElement('canvas');layer.width=layer.height=size;
+      const ctx=layer.getContext('2d');ctx.fillStyle=color;
+      // Snap edges to pixels so neighboring levels line up crisply.
+      for(const {x,y,size:s} of squares){
+        const x0=Math.round(x*size),y0=Math.round(y*size);
+        ctx.fillRect(x0,y0,Math.max(1,Math.round((x+s)*size)-x0),Math.max(1,Math.round((y+s)*size)-y0));
+      }
+      return layer;
+    });
+  }
+  function paint(steps){
+    buildLayers();
+    context.clearRect(0,0,canvas.width,canvas.height);
+    layers.forEach((layer,i)=>{
+      const age=((steps-i)%CYCLE+CYCLE)%CYCLE;
+      const alpha=still.matches?MAX_ALPHA[i]:MAX_ALPHA[i]*envelope(age,FADE_OUT[i]);
+      if(alpha<=.001)return;
+      context.globalAlpha=alpha;context.drawImage(layer,0,0);
+    });
+    context.globalAlpha=1;
+  }
+  const steps=()=>elapsed/STEP_MS%CYCLE;
+  function tick(now){
+    frame=0;
+    // Time advances only while animating, so it resumes where it paused.
+    if(last)elapsed+=Math.min(now-last,1000);
+    last=now;paint(steps());schedule();
+  }
+  function schedule(){
+    if(frame)return;
+    if(!visible||document.hidden||still.matches){last=0;return;}
+    frame=requestAnimationFrame(tick);
+  }
+  const restart=()=>{paint(steps());schedule();};
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule();}).observe(canvas);
+  // Resizes and color preset changes rebuild the layers.
+  new ResizeObserver(()=>paint(steps())).observe(canvas);
+  document.querySelector('#text-color')?.addEventListener('input',()=>requestAnimationFrame(()=>paint(steps())));
+  document.addEventListener('visibilitychange',schedule);
+  still.addEventListener('change',restart);
+  requestAnimationFrame(restart);
+  return canvas;
+}
+function motif(figure,name,headline,text,flip=false){
   const section=document.createElement('section');
-  section.className='brand-motif';
+  section.className=flip?'brand-motif brand-flip':'brand-motif';
   const box=document.createElement('div');box.className='brand-figure';box.append(figure);
   const copy=document.createElement('div');
   copy.innerHTML=`<p class="brand-name">${name}</p><h2>${headline}</h2><p>${text}</p>`;
@@ -123,7 +183,7 @@ export function brandingSection(){
   section.className='branding';
   section.append(
     motif(peanoFigure(),'Peano','Cover more ground','The Peano curve covers an n-dimensional space in finite time. It represents our agents covering the vast space of possibilities or possible security vulnerabilities.'),
-    motif(cantorFigure(),'Cantor','Lightweight, yet deep','The Cantor set has uncountably many points, but its volume is 0. It represents how Cant0r is lightweight but has a depth of knowledge and capabilities.'),
+    motif(cantorFigure(),'Cantor','Lightweight, yet deep','The Cantor set has uncountably many points, but its volume is 0. It represents how Cant0r is lightweight but has a depth of knowledge and capabilities.',true),
   );
   return section;
 }

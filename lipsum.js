@@ -1,4 +1,4 @@
-import {brandingSection} from './branding.js?v=6';
+import {brandingSection} from './branding.js?v=15';
 // Placeholder article shared by both studies. It scrolls at normal speed
 // above the pattern; deterministic, so every load reads the same.
 const words='lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum'.split(' ');
