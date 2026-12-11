@@ -38,17 +38,16 @@ function peanoLoop(){
 }
 // Animated Peano figure: snakes draw the curve in the text color, each
 // taking LAP ms to cross the square. A new snake starts every SPAWN ms,
-// before the last one finishes, so they overlap. Each cell's opacity
-// follows the time since a snake last passed it (as a share of SPAWN):
-// full at the head, quickly down to HALF within HEAD, held there until
-// SOLID, then fading to 0 just before the next snake arrives.
-const LAP=16000,SPAWN=LAP*.6,HEAD=.05,HALF=.5,SOLID=.6,ALPHA_STEPS=40,CELLS=54,LINE=.9;
-const easeOut=t=>1-(1-t)*(1-t);
-function trailAlpha(age){
-  if(age<HEAD)return 1-(1-HALF)*easeOut(age/HEAD);
-  if(age<SOLID)return HALF;
-  return HALF*(1-(age-SOLID)/(1-SOLID));
-}
+// before the last one finishes, so they overlap. Colored as on the website
+// (PeanoFigure.tsx): each cell is at the theme's maximum opacity (TRAIL_MAX:
+// 50% under dark text, the light theme; 100% under light text) from when a
+// snake passes it until SOLID of the time between snakes, then fades to 0
+// just before the next snake arrives, in FADE_STEPS steps small enough
+// (~0.6% opacity) that the tail fades smoothly, not in patches.
+const LAP=16000,SPAWN=LAP*.6,SOLID=.6,FADE_STEPS=160,CELLS=54,LINE=.9;
+const TRAIL_MAX={light:.5,dark:1};
+// 0 = solid, FADE_STEPS = gone.
+function fadeStep(age){return age<SOLID?0:Math.ceil((age-SOLID)/(1-SOLID)*FADE_STEPS);}
 function peanoFigure(){
   const canvas=document.createElement('canvas');
   canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Peano curve filling a square');
@@ -70,21 +69,22 @@ function peanoFigure(){
     // the first at i/n of a lap. (Shifted a lap so all have been passed.)
     // Reduced motion shows the whole curve, still.
     const t=now-start+LAP;
-    // Group segments by opacity, quantized to ALPHA_STEPS.
-    const paths=Array.from({length:ALPHA_STEPS+1},()=>new Path2D());
+    // Light text means the dark theme.
+    const max=TRAIL_MAX[.2126*r+.7152*g+.0722*b>128?'dark':'light'];
+    // Group segments by fade step.
+    const paths=Array.from({length:FADE_STEPS},()=>new Path2D());
     for(let i=0;i<n;i++){
-      const age=((t-(i+1)/n*LAP)%SPAWN+SPAWN)%SPAWN/SPAWN;
-      const step=Math.round((still.matches?HALF:trailAlpha(age))*ALPHA_STEPS);
-      if(!step)continue;
+      const step=still.matches?0:fadeStep(((t-(i+1)/n*LAP)%SPAWN+SPAWN)%SPAWN/SPAWN);
+      if(step>=FADE_STEPS)continue;
       const a=path[i],c=path[(i+1)%n];
       paths[step].moveTo(a[0],a[1]);paths[step].lineTo(c[0],c[1]);
     }
-    // Faintest first; each bucket first clears what it covers, so where
+    // Most faded first; each bucket first clears what it covers, so where
     // neighboring buckets' square caps overlap they don't stack into dark spots.
-    for(let step=1;step<=ALPHA_STEPS;step++){
+    for(let step=FADE_STEPS-1;step>=0;step--){
       context.globalCompositeOperation='destination-out';context.strokeStyle='#000';context.stroke(paths[step]);
       context.globalCompositeOperation='source-over';
-      context.strokeStyle=`rgba(${r},${g},${b},${step/ALPHA_STEPS})`;
+      context.strokeStyle=`rgba(${r},${g},${b},${max*(1-step/FADE_STEPS)})`;
       context.stroke(paths[step]);
     }
     schedule();
@@ -190,8 +190,10 @@ export function brandingSection(){
   const section=document.createElement('section');
   section.className='branding';
   section.append(
-    motif(peanoFigure(),'Peano','Cover more ground','The Peano curve covers an n-dimensional space in finite time. It represents our agents covering the vast space of possibilities or possible security vulnerabilities.'),
+    // As on the website's home page: Cantor first, filling the window, text
+    // left and figure right; then Peano, figure left of a large headline.
     motif(cantorFigure(),'Cantor','Lightweight, yet deep','The Cantor set has uncountably many points, but its volume is 0. It represents how Cant0r is lightweight but has a depth of knowledge and capabilities.',true),
+    motif(peanoFigure(),'Peano','Cover more ground','The Peano curve covers an n-dimensional space in finite time. It represents our agents covering the vast space of possibilities or possible security vulnerabilities.'),
   );
   return section;
 }

@@ -2,17 +2,26 @@
 
 .study-nav{position:fixed;z-index:3;top:16px;left:16px;display:flex;background:#1d1e21f2;border:1px solid #3a3c41;border-radius:6px;overflow:hidden;font:14px "Schibsted Grotesk",system-ui,sans-serif}.study-nav a{padding:9px 13px;color:#9a9ea6;text-decoration:none}.study-nav a[aria-current]{color:#f2f3f5;background:#3a3c41}.study-nav a:focus-visible{outline:2px solid #8e9198;outline-offset:-3px}@media(max-width:500px){.study-nav{top:10px;left:10px}.study-nav a{padding:9px}}
 
-.lipsum{position:relative;z-index:1;width:min(38rem,calc(100% - 2 * var(--frame-x,0px)));margin:0 auto;padding:calc(var(--frame-y,0px) + 40px) 24px 50vh;color:var(--text,#15181d);font:18px/1.65 "Schibsted Grotesk",system-ui,sans-serif;--fade:linear-gradient(to bottom,transparent calc(.8 * var(--frame-y,0px)),#000 var(--frame-y,0px),#000 calc(var(--view-h,100vh) - var(--frame-y,0px)),transparent calc(var(--view-h,100vh) - .8 * var(--frame-y,0px)));-webkit-mask-image:var(--fade);mask-image:var(--fade);-webkit-mask-size:100% var(--view-h,100vh);mask-size:100% var(--view-h,100vh);-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:0 var(--mask-offset,0px);mask-position:0 var(--mask-offset,0px)}.lipsum h1{font-size:2.6rem;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0 0 1.2em}.lipsum h2{font-size:1.5rem;font-weight:600;letter-spacing:-.01em;margin:2.2em 0 .6em}.lipsum p{margin:0 0 1.1em}
+/* The article spans the window so its fade mask covers the wide branding
+   section too (a mask hides whatever lies outside its element); its text
+   keeps the old column: min(38rem, window − side frames), less 24px padding. */
+.lipsum{position:relative;z-index:1;--column:calc(min(38rem,100% - 2 * var(--frame-x,0px)) - 48px);padding:calc(var(--frame-y,0px) + 40px) 0 50vh;color:var(--text,#15181d);font:18px/1.65 "Schibsted Grotesk",system-ui,sans-serif;--fade:linear-gradient(to bottom,transparent calc(.8 * var(--frame-y,0px)),#000 var(--frame-y,0px),#000 calc(var(--view-h,100vh) - var(--frame-y,0px)),transparent calc(var(--view-h,100vh) - .8 * var(--frame-y,0px)));-webkit-mask-image:var(--fade);mask-image:var(--fade);-webkit-mask-size:100% var(--view-h,100vh);mask-size:100% var(--view-h,100vh);-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:0 var(--mask-offset,0px);mask-position:0 var(--mask-offset,0px)}.lipsum h1{font-size:2.6rem;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0 0 1.2em}.lipsum h2{font-size:1.5rem;font-weight:600;letter-spacing:-.01em;margin:2.2em 0 .6em}.lipsum p{margin:0 0 1.1em}
 
-/* Branding (branding.js), first in the article; figures use the text color. */
-.lipsum .branding{display:grid;gap:56px;margin:0 0 96px}
-.lipsum .brand-motif{display:grid;grid-template-columns:150px minmax(0,1fr);gap:32px;align-items:center}
+/* Branding (branding.js), first in the article; figures use the text color.
+   Laid out as on the website's home page: wider than the text column, Cantor
+   first and filling the window between the frames (text left, figure right),
+   then Peano with its figure left of a large headline. */
+.lipsum>:not(.branding){width:var(--column);margin-left:auto;margin-right:auto}
+.lipsum .branding{width:min(1100px,calc(100% - 2 * var(--frame-x,0px) - 64px));margin:0 auto 96px}
+.lipsum .brand-motif{display:grid;grid-template-columns:clamp(160px,15vw,220px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:center;padding:96px 0}
 .lipsum .brand-figure{aspect-ratio:1}
-/* Flipped motif: text left, figure right. */
-.lipsum .brand-flip{grid-template-columns:minmax(0,1fr) 150px}.lipsum .brand-flip .brand-figure{order:2}
+/* Flipped motif (Cantor): text left, figure right, as tall as the window. */
+.lipsum .brand-flip{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px 80px;min-height:calc(var(--view-h,100vh) - 2 * var(--frame-y,0px) - 40px);padding:0}
+.lipsum .brand-flip .brand-figure{order:2;justify-self:end;width:min(100%,360px)}
 .lipsum .brand-figure svg{display:block;width:100%;height:100%;fill:currentColor}
 .lipsum .brand-figure canvas{position:static;display:block;width:100%;height:auto;aspect-ratio:1;pointer-events:auto}
-.lipsum .brand-name{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
-.lipsum .brand-motif h2{margin:0 0 8px;font-size:1.6rem;line-height:1.15}
-.lipsum .brand-motif p:last-child{margin:0}
-@media(max-width:500px){.lipsum .brand-motif{grid-template-columns:1fr;gap:16px}.lipsum .brand-flip .brand-figure{order:0}.lipsum .brand-figure{width:150px}}
+.lipsum .brand-name{margin:0 0 10px;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
+.lipsum .brand-motif h2{margin:0 0 16px;font-size:clamp(40px,4.4vw,60px);font-weight:500;line-height:1.05;letter-spacing:-.05em}
+.lipsum .brand-motif:not(.brand-flip) h2{font-size:clamp(48px,5vw,80px);line-height:1.08;letter-spacing:-.045em}
+.lipsum .brand-motif p:last-child{margin:0;max-width:34rem}
+@media(max-width:767px){.lipsum .brand-motif,.lipsum .brand-flip{grid-template-columns:1fr;gap:24px;min-height:0;padding:56px 0}.lipsum .brand-flip .brand-figure{order:0;justify-self:start;width:min(100%,240px)}.lipsum .brand-motif:not(.brand-flip) .brand-figure{width:120px}}

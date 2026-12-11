@@ -111,13 +111,6 @@ function updateStrips(w,h){
   const box=denseInterior(mode,w,h,shortSide,ramp);
   strips=box?{top:box.y0,bottom:box.y1}:{top:.5,bottom:.5};
 }
-// 0 in the dense part, rising to 1 at the window's top and bottom edges.
-function framePosition(y,h){
-  const top=strips.top*h,bottom=strips.bottom*h;
-  if(y<top)return Math.min(1,(top-y)/top);
-  if(y>bottom)return Math.min(1,(y-bottom)/(h-bottom));
-  return 0;
-}
 // One cycle through colors 2, 3, … spans this much progress (curve area):
 // a patch about a third of the pattern width across.
 const cyclePeriod=()=>W*W/9;
@@ -132,34 +125,54 @@ driftControl.addEventListener('input',()=>{document.querySelector('#color-drift-
 const timeDriftControl=document.querySelector('#color-time-drift');
 let timeOffset=0,lastTime=performance.now(),tick=0;
 timeDriftControl.addEventListener('input',()=>{document.querySelector('#color-time-drift-value').value=`${Number(timeDriftControl.value).toFixed(2)}/min`;schedule();});
-const FADE_STEPS=16,PHASE_STEPS=96;
+// Colors along the curve are bucketed into PHASE_STEPS per cycle: at 512,
+// a step moves a color channel by under 2 levels (at 96 it was up to 7 and
+// showed as flickering steps as the colors drift). The fade toward color 1
+// across the frame is one smooth gradient laid over the lines afterwards
+// (see fadeLines), not bands. Both as on the website.
+const PHASE_STEPS=512;
 // Share of each pair's stretch spent switching to the next pair.
 const SWITCH=.1;
-// Segment color as a cache key: fade step × PHASE_STEPS + phase step.
-function colorKey(a,b,h){
-  const fade=Math.round(FADE_STEPS*framePosition((a[1]+b[1])/2*scale-patternY,h));
-  if(!fade||paletteRgb.length<3)return fade*PHASE_STEPS;
+// Segment color as a cache key: its phase step, or -1 for color 1 (no pairs).
+function colorKey(a,b){
+  if(paletteRgb.length<3)return -1;
   const period=cyclePeriod();
   let phase=(((a[2]+b[2])/2+colorOffset)/period)%1;
   if(phase<0)phase+=1;
-  return fade*PHASE_STEPS+Math.floor(phase*PHASE_STEPS);
+  return Math.floor(phase*PHASE_STEPS);
 }
 function keyColor(key){
   let color=keyColors.get(key);
   if(color)return color;
-  const fade=Math.floor(key/PHASE_STEPS)/FADE_STEPS,phase=key%PHASE_STEPS/PHASE_STEPS;
   const first=paletteRgb[0],pairs=[];
   for(let i=1;i+1<paletteRgb.length;i+=2)pairs.push([paletteRgb[i],paletteRgb[i+1]]);
   const mix=(a,b,f)=>a.map((v,j)=>v+(b[j]-v)*f);
   let target=first;
-  if(pairs.length){
+  if(key>=0&&pairs.length){
+    const phase=key/PHASE_STEPS;
     const position=phase*pairs.length,index=Math.floor(position)%pairs.length,local=position-Math.floor(position);
     const [from,to]=pairs[index],next=pairs[(index+1)%pairs.length][0];
     target=local<1-SWITCH?mix(from,to,local/(1-SWITCH)):mix(to,next,(local-(1-SWITCH))/SWITCH);
   }
-  color=`rgb(${first.map((v,j)=>Math.round(v+(target[j]-v)*fade)).join(',')})`;
+  color=`rgb(${target.map(v=>Math.round(v)).join(',')})`;
   keyColors.set(key,color);
   return color;
+}
+// Fades the lines toward color 1 with one gradient over them (source-atop
+// paints only where lines are): fully color 1 in the dense part, clear at
+// the window's top and bottom edges, rising linearly across each frame
+// strip, with no bands.
+function fadeLines(w,h){
+  const top=Math.min(Math.max(strips.top,0),1),bottom=Math.min(Math.max(strips.bottom,top),1);
+  const [r,g,b]=paletteRgb[0].map(Math.round);
+  const fade=context.createLinearGradient(0,0,0,h);
+  fade.addColorStop(0,`rgba(${r},${g},${b},0)`);
+  fade.addColorStop(top,`rgba(${r},${g},${b},1)`);
+  fade.addColorStop(bottom,`rgba(${r},${g},${b},1)`);
+  fade.addColorStop(1,`rgba(${r},${g},${b},0)`);
+  context.globalCompositeOperation='source-atop';
+  context.fillStyle=fade;context.fillRect(0,0,w,h);
+  context.globalCompositeOperation='source-over';
 }
 function fadeCenterMode(){
   return ['width-middle','left-right'].includes(mode)?'width-middle':['center','edges'].includes(mode)?'center':'height-middle';
@@ -311,7 +324,7 @@ function drawCurve(w,h){
         if(curveColoring){
           for(let i=1;i<clean.length;i++){
             const a=clean[i-1],b=clean[i];
-            const bucket=colorKey(a,b,h);
+            const bucket=colorKey(a,b);
             if(!fadeBatches.has(bucket))fadeBatches.set(bucket,new Path2D());
             const path=fadeBatches.get(bucket);path.moveTo(a[0]*scale,a[1]*scale-patternY);path.lineTo(b[0]*scale,b[1]*scale-patternY);
           }
@@ -332,7 +345,7 @@ function drawCurve(w,h){
     flush();
     // Stroke in key order, not first-seen order: buckets' round caps overlap,
     // and a draw order that changed from frame to frame made the overlaps flicker.
-    if(curveColoring){for(const [bucket,path] of [...fadeBatches].sort((a,b)=>a[0]-b[0])){context.strokeStyle=keyColor(bucket);context.stroke(path);}}else context.stroke();
+    if(curveColoring){for(const [bucket,path] of [...fadeBatches].sort((a,b)=>a[0]-b[0])){context.strokeStyle=keyColor(bucket);context.stroke(path);}fadeLines(w,h);}else context.stroke();
     return;
   }
   // Each level is drawn opaque into its own layer (so overlapping strokes
@@ -368,6 +381,7 @@ function drawCurve(w,h){
     context.setTransform(1,0,0,1,0,0);context.drawImage(levelCanvas,0,0);context.setTransform(dpr,0,0,dpr,0,0);
     context.globalCompositeOperation='source-over';
   }
+  if(fadeSpace==='curve'&&paletteColors.length>1)fadeLines(w,h);
 }
 // One level's polyline as a single Path2D in curve units, cached with the
 // geometry; scrolling only changes the transform.
@@ -394,7 +408,7 @@ function shadedLevelPaths(points,h,low,high){
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i];
     if(!a||!b||(a[0]===b[0]&&a[1]===b[1])||Math.max(a[1],b[1])<low||Math.min(a[1],b[1])>high)continue;
-    const bucket=colorKey(a,b,h);
+    const bucket=colorKey(a,b);
     let path=paths.get(bucket);
     if(!path)paths.set(bucket,path=new Path2D());
     if(bucket!==runBucket||runEnd!==i-1)path.moveTo(a[0],a[1]);

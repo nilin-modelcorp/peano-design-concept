@@ -8,9 +8,11 @@
 // each page updates exactly as if the user had changed them.
 export const PRESETS={
   // Light Peano draws on white instead of #d9d9d9 (as the website does), so
-  // no gray shows between the curve's lines. Cantor keeps #d9d9d9 blocks.
+  // no gray shows between the curve's lines. Cantor keeps the filled colors.
   light:{open:'#ffffff',filled:'#d9d9d9',peanoBackground:'#ffffff',text:'#15181d'},
-  dark:{open:'#000114',filled:'#5b594a',text:'#eef1f6'},
+  // Dark Peano draws on navy, the open color, not olive #5b594a, so no olive
+  // band shows between the lines in the frames (as the website does).
+  dark:{open:'#000114',filled:'#5b594a',peanoBackground:'#000114',text:'#eef1f6'},
 };
 const peano=Boolean(document.querySelector('#curve-color-1'));
 const STORAGE_KEY='pattern-color-preset';
