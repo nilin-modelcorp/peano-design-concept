@@ -330,7 +330,9 @@ function drawCurve(w,h){
       segment.push(b);
     }
     flush();
-    if(curveColoring){for(const [bucket,path] of fadeBatches){context.strokeStyle=keyColor(bucket);context.stroke(path);}}else context.stroke();
+    // Stroke in key order, not first-seen order: buckets' round caps overlap,
+    // and a draw order that changed from frame to frame made the overlaps flicker.
+    if(curveColoring){for(const [bucket,path] of [...fadeBatches].sort((a,b)=>a[0]-b[0])){context.strokeStyle=keyColor(bucket);context.stroke(path);}}else context.stroke();
     return;
   }
   // Each level is drawn opaque into its own layer (so overlapping strokes

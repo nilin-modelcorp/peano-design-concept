@@ -36,11 +36,19 @@ function peanoLoop(){
   }
   return path;
 }
-// Animated Peano figure: snakes draw the curve in light gray, each taking
-// LAP ms to cross the square. A new snake starts every SPAWN ms, before
-// the last one finishes, so they overlap. Each cell stays solid for SOLID of
-// the time between snakes, then fades out just before the next one arrives.
-const LAP=16000,SPAWN=LAP*.6,SOLID=.6,FADE_STEPS=24,CELLS=54,LINE=.9;
+// Animated Peano figure: snakes draw the curve in the text color, each
+// taking LAP ms to cross the square. A new snake starts every SPAWN ms,
+// before the last one finishes, so they overlap. Each cell's opacity
+// follows the time since a snake last passed it (as a share of SPAWN):
+// full at the head, quickly down to HALF within HEAD, held there until
+// SOLID, then fading to 0 just before the next snake arrives.
+const LAP=16000,SPAWN=LAP*.6,HEAD=.05,HALF=.5,SOLID=.6,ALPHA_STEPS=40,CELLS=54,LINE=.9;
+const easeOut=t=>1-(1-t)*(1-t);
+function trailAlpha(age){
+  if(age<HEAD)return 1-(1-HALF)*easeOut(age/HEAD);
+  if(age<SOLID)return HALF;
+  return HALF*(1-(age-SOLID)/(1-SOLID));
+}
 function peanoFigure(){
   const canvas=document.createElement('canvas');
   canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Peano curve filling a square');
@@ -62,21 +70,21 @@ function peanoFigure(){
     // the first at i/n of a lap. (Shifted a lap so all have been passed.)
     // Reduced motion shows the whole curve, still.
     const t=now-start+LAP;
-    // Group segments by age bucket: solid for SOLID, then fading.
-    const paths=Array.from({length:FADE_STEPS+1},()=>new Path2D());
+    // Group segments by opacity, quantized to ALPHA_STEPS.
+    const paths=Array.from({length:ALPHA_STEPS+1},()=>new Path2D());
     for(let i=0;i<n;i++){
-      const age=still.matches?0:((t-(i+1)/n*LAP)%SPAWN+SPAWN)%SPAWN/SPAWN;
-      const step=age<SOLID?0:Math.ceil((age-SOLID)/(1-SOLID)*FADE_STEPS);
-      if(step>FADE_STEPS)continue;
+      const age=((t-(i+1)/n*LAP)%SPAWN+SPAWN)%SPAWN/SPAWN;
+      const step=Math.round((still.matches?HALF:trailAlpha(age))*ALPHA_STEPS);
+      if(!step)continue;
       const a=path[i],c=path[(i+1)%n];
       paths[step].moveTo(a[0],a[1]);paths[step].lineTo(c[0],c[1]);
     }
-    // Most faded first; each bucket first clears what it covers, so where
+    // Faintest first; each bucket first clears what it covers, so where
     // neighboring buckets' square caps overlap they don't stack into dark spots.
-    for(let step=FADE_STEPS;step>=0;step--){
+    for(let step=1;step<=ALPHA_STEPS;step++){
       context.globalCompositeOperation='destination-out';context.strokeStyle='#000';context.stroke(paths[step]);
       context.globalCompositeOperation='source-over';
-      context.strokeStyle=`rgba(${r},${g},${b},${.22*(1-step/FADE_STEPS)})`;
+      context.strokeStyle=`rgba(${r},${g},${b},${step/ALPHA_STEPS})`;
       context.stroke(paths[step]);
     }
     schedule();

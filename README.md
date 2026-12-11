@@ -114,3 +114,7 @@ Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
 - The branding figures have no border box; the Peano animation has no tip dot.
 - Peano branding snakes overlap: a new one starts every 0.6 lap.
 - The Cantor branding motif is flipped: text left, figure right (stacked figure-first on phones).
+- Fixed dark-mode flicker in the Peano background: curve color batches are now stroked in a fixed (key) order. They used to go in first-seen order, which changed as the colors drifted, so overlapping round line ends kept swapping colors.
+- Cantor fineness wave: fineness is multiplied by a geometric wave (exp of a cosine, so the added depth is a plain sine) running 1 → peak → 1 across the width (Wave peak slider, 1–100×, default 4×) (WAVE_LENGTH, in screen widths), moving one wavelength every WAVE_PERIOD (4 s). Multiplying fineness by f adds log(f)/log(1/side) depth (4× ≈ +1.26 levels and 100× ≈ +4.2 levels at 3 blocks); depth now goes up to 10. The pattern redraws every frame while visible.
+- Each Cantor layer has its own fineness wave: it runs along the layer's plane, so its wavelength shrinks with the layer (smaller behind), and each layer is offset by 0.382 of a wave (WAVE_LAYER_PHASE) so the waves don't line up.
+- Peano branding snakes draw in the text color: full opacity at the head, easing down to 50% within 5% of the time between snakes, held, then fading to 0 before the next snake arrives.

@@ -3,8 +3,10 @@ const gl=canvas.getContext('webgl',{alpha:false,antialias:false,depth:false,sten
 if(!gl)throw new Error('This visualization requires WebGL.');
 const vertex=`attribute vec2 position;void main(){gl_Position=vec4(position,0.,1.);}`;
 const fragment=`precision highp float;
+#define WAVE_LENGTH 1.
+#define WAVE_LAYER_PHASE .382
 uniform vec2 resolution;
-uniform float pixelRatio,scrollOffset,opacity,blocks,middleFade;
+uniform float pixelRatio,scrollOffset,opacity,blocks,middleFade,wavePhase,waveMax;
 uniform vec3 background,inks[8];
 uniform int mode,shortSideRamps,copies;
 float density(vec2 p){
@@ -28,7 +30,7 @@ float cantorMask(vec2 p,float depth,float cellPixels){
  vec2 coverage=bounds;
  p=clamp(p,0.,1.);
  float gap=1./(5.*blocks-1.);
- for(int i=0;i<5;i++){
+ for(int i=0;i<10;i++){
    float amount=clamp(depth-float(i),0.,1.);
    if(amount<=0.)break;
    // Keep a 4:1 block-to-gap ratio at every integer depth.
@@ -50,7 +52,13 @@ void main(){
  vec2 screen=vec2(gl_FragCoord.x,resolution.y-gl_FragCoord.y)/resolution;
  float gap=1./(5.*blocks-1.);
  float scroll=scrollOffset*pixelRatio/resolution.x;
- float depth=1.+4.*density(screen);
+ float baseDepth=1.+4.*density(screen);
+ // Fineness wave: blocks shrink by 1/side per depth step, so multiplying
+ // fineness by f adds log(f)/log(1/side) depth. f runs 1 → waveMax → 1 and
+ // travels along x over time. It is geometric (exp of a cosine), so log f,
+ // and with it the added depth, is a plain sine: the fine and coarse halves
+ // are equally wide at any peak.
+ float side0=(1.-(blocks-1.)*gap)/blocks;
  float mask=0.,remaining=1.;
  vec3 inkSum=vec3(0.);
  // Equal depth steps under perspective: scale = focal / (focal + z).
@@ -63,6 +71,11 @@ void main(){
    vec2 projected=(screen-vanishingPoint)/scale+vanishingPoint;
    vec2 plane=vec2(projected.x,projected.y*resolution.y/resolution.x+scroll);
    vec2 source=mod(plane+gap*.5,vec2(1.+gap))-gap*.5;
+   // Each layer's wave runs along its own plane, so it shrinks with the
+   // layer (smaller wavelength behind), and is offset in phase by
+   // WAVE_LAYER_PHASE per layer so the layers' waves don't line up.
+   float rise=.5-.5*cos(6.2831853*(plane.x/WAVE_LENGTH-wavePhase+WAVE_LAYER_PHASE*float(layer)));
+   float depth=min(baseDepth+log(waveMax)*rise/log(1./side0),10.);
    float coverage=cantorMask(source,depth,resolution.x*scale);
    float brightness=(layer==0?1.:.5)/(1.+.28*float(layer));
    float weight=remaining*coverage*brightness;
@@ -82,9 +95,13 @@ const program=gl.createProgram();const vs=shader(gl.VERTEX_SHADER,vertex),fs=sha
 gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);gl.useProgram(program);
 const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
 const position=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','inks','mode','blocks','shortSideRamps','copies','middleFade'].map(name=>[name,gl.getUniformLocation(program,name)]));
+const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','inks','mode','blocks','shortSideRamps','copies','middleFade','wavePhase','waveMax'].map(name=>[name,gl.getUniformLocation(program,name)]));
 const modes=['bottom','top','height-middle','top-bottom','width-middle','left-right','center','edges'];
 let mode=2,shortSideRamps=1,pending=0;
+const WAVE_PERIOD=4000;
+// Wave peak: the fineness multiplier at the wave's crest (its trough is 1×).
+const wavePeakControl=document.querySelector('#wave-peak');
+wavePeakControl.addEventListener('input',()=>{document.querySelector('#wave-peak-value').value=`${wavePeakControl.value}×`;});
 const middleFadeControl=document.querySelector('#middle-fade');
 middleFadeControl.addEventListener('input',()=>{document.querySelector('#middle-fade-value').value=`${middleFadeControl.value}%`;schedule();});
 const copiesControl=document.querySelector('#depth-copies');
@@ -110,7 +127,12 @@ function draw(){
  gl.uniform1f(uniforms.blocks,Number(blockControl.value));
  gl.uniform1f(uniforms.middleFade,Number(middleFadeControl.value)/100);
  gl.uniform1f(uniforms.opacity,Number(alpha.value)/100);gl.uniform3fv(uniforms.background,rgb(bg.value));gl.uniform3fv(uniforms.inks,layerControls.flatMap(control=>rgb(control.value)));
+ // The fineness wave moves one wavelength every WAVE_PERIOD ms, so the
+ // pattern redraws every frame while the page is visible.
+ gl.uniform1f(uniforms.wavePhase,performance.now()/WAVE_PERIOD%1);
+ gl.uniform1f(uniforms.waveMax,Number(wavePeakControl.value));
  gl.uniform1i(uniforms.shortSideRamps,shortSideRamps);gl.uniform1i(uniforms.mode,mode);gl.drawArrays(gl.TRIANGLES,0,6);
+ schedule();
 }
 function schedule(){if(!pending&&!document.hidden)pending=requestAnimationFrame(draw);}
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
