@@ -8,3 +8,9 @@
 
 .appearance .check-label{grid-column:1/-1;justify-content:flex-start}.appearance input[type=checkbox]{margin:0;accent-color:#8e9198}
 .appearance .color-pair{grid-column:1/-1;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:14px;font-size:13px}.appearance .color-pair label{gap:6px;color:#aab4c5}
+/* The Peano motif (branding.js) is a full screen tall, like the Cantor one
+   above it, with the Peano frames along its top and bottom edges (adaptive.js
+   data-frame; 24% of the shorter window side, the top one 48px down). Their
+   inner part is a faint, soft tail, so the padding clears only their stronger
+   outer part and its content is centered between them. */
+.lipsum .brand-motif:not(.brand-flip){box-sizing:border-box;min-height:100vh;align-content:center;padding:calc(15vmin + 96px) 0 calc(15vmin + 48px)}

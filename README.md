@@ -136,3 +136,15 @@ Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
 - The x fineness ramp is now linear going down instead of peaking in the middle: depth 1 at the band's top, 3 levels finer (WINDOW_FINENESS 3) at its bottom.
 - The window's bottom is now 5 levels finer than its top (WINDOW_FINENESS 5); the mask loop goes up to 8 levels so the back layers aren't capped at 6.
 - Stripe opacity now depends on the theme (WINDOW_COLORS): 0.4 in light mode (was 0.3), 0.24 in dark mode.
+- Ported from website PR 38 (commits dfcb8c36, 0a04024a, 2a952032):
+  - The Peano page frames the Peano motif, not the window: with `data-frame` on its canvas (a selector), adaptive.js draws the curve only in frame strips along that section's top and bottom edges (13% of the shorter window side, at most half the section), moving with the page. Outside the frames is plain background, and the text no longer fades at the window's edges. The top frame starts 48px below the section's top, and the curve fades in over 24px at the frames' outer edges. The window-framing controls (density modes, fades, interior fill) only apply without `data-frame`.
+  - The Cantor stripes end at the Cantor section's bottom (WINDOW_PAD 0) and fade out over the bottom 40% of the window height (WINDOW_FADE), so they meet the Peano frame through plain background.
+  - The Peano motif is a full screen tall, its content centered between its frames.
+- Ported from website 0c73db7a: around the Peano section the frame strips are 24% of the shorter window side (FRAME_RAMP, was 13%), fade toward the text on an eased curve ((1 − t)^2.2, a long soft tail) instead of linearly, and the curve cycles between the pairs' tinted colors without white. The section's padding is 15vmin + 96px / 48px.
+- The Cantor stripes take the Gosper colors: each layer uses one of the Peano page's tinted pair colors in turn (white left out), at the same faint opacity, so neighboring layers differ in hue. The tints stand out more than the gray did, so stripe opacity drops to 0.22 in light mode and 0.16 in dark.
+- The front stripe layer is gray again (the theme's ink, #d9d9d9 / #5b594a); only the layers behind take the Gosper tints.
+- The stripe layers now use shades of blue-purple instead of gray and the Gosper tints: one per layer (WINDOW_COLORS inks), brighter in dark mode, at the same 0.22 / 0.16 opacity.
+- Light-mode stripes are bluer (#7f9ae0, #8c95dc, #6c8fda, #8aa4e8), and the stripes are stronger toward the band's top (topBoost): twice as strong at the top in light mode, 1.6× in dark, easing to 1× at the bottom.
+- The stripes' fade now starts a third of the way down: they fade out over the band's bottom two thirds of the window height (WINDOW_FADE 0.67, was 0.4), so they are already fading behind most of the text.
+- Instead, the stripes now fade across the whole band, starting right at the top of the page and reaching nothing at its bottom (WINDOW_FADE is gone).
+- Ported from website 7f056f37: the Peano section's frames have crisp outer edges (no 24px fade-in), and their curve moves at a third of the page's scroll speed (parallax) instead of with the page.

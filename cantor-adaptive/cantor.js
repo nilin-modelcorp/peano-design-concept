@@ -9,7 +9,7 @@ const fragment=`precision highp float;
 #define WINDOW_Y_DEPTH 0.
 uniform vec2 resolution;
 // gap: the cut between blocks, as a share of the parent square.
-uniform float pixelRatio,scrollOffset,opacity,blocks,gap,middleFade,drift;
+uniform float pixelRatio,scrollOffset,opacity,blocks,gap,middleFade,drift,topBoost;
 uniform vec3 background,inks[8];
 uniform int mode,shortSideRamps,copies,depthByLayer;
 // The window's section, top and bottom (incl. padding) as shares of the screen height.
@@ -97,7 +97,7 @@ void main(){
      // each WINDOW_FALLOFF times as far from the background as the one in
      // front, so contrast fades exponentially with depth.
      float weight=remaining*coverage*pow(WINDOW_FALLOFF,rank);
-     mask+=weight;inkSum+=weight*inks[0];
+     mask+=weight;inkSum+=weight*inks[layer];
      remaining*=1.-coverage;
      continue;
    }
@@ -111,14 +111,21 @@ void main(){
  vec2 center=clamp(4.*min(screen,1.-screen)*rampScale,0.,1.);
  float middle=mode>=6?min(center.x,center.y):(mode>=4?center.x:center.y);
  vec3 ink=mask>0.?inkSum/mask:inks[0];
- gl_FragColor=vec4(mix(background,ink,mask*opacity*(1.-middleFade*middle)),1.);
+ // The window's stripes fade out across the whole band, from full at its top
+ // (the top of the page) to nothing at its bottom, so they are already fading
+ // behind the text.
+ float fadeOut=depthByLayer==1?smoothstep(0.,1.,clamp((band.y-screen.y)/max(band.y-band.x,1e-4),0.,1.)):1.;
+ // And they are stronger toward the band's top: 1 + topBoost times as strong
+ // there, easing linearly to 1x at its bottom.
+ if(depthByLayer==1)fadeOut*=1.+topBoost*(1.-clamp((screen.y-band.x)/max(band.y-band.x,1e-4),0.,1.));
+ gl_FragColor=vec4(mix(background,ink,mask*opacity*fadeOut*(1.-middleFade*middle)),1.);
 }`;
 function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
 const program=gl.createProgram();const vs=shader(gl.VERTEX_SHADER,vertex),fs=shader(gl.FRAGMENT_SHADER,fragment);
 gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);gl.useProgram(program);
 const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
 const position=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','inks','mode','blocks','gap','shortSideRamps','copies','middleFade','drift','depthByLayer','band'].map(name=>[name,gl.getUniformLocation(program,name)]));
+const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','inks','mode','blocks','gap','shortSideRamps','copies','middleFade','drift','depthByLayer','band','topBoost'].map(name=>[name,gl.getUniformLocation(program,name)]));
 const modes=['bottom','top','height-middle','top-bottom','width-middle','left-right','center','edges'];
 let mode=2,shortSideRamps=1,pending=0;
 // Rightward drift, in plane widths per second (the front layer's screen
@@ -132,11 +139,21 @@ const DRIFT_SPEED=.01;
 // dark text. The page's own density and ramp buttons still steer it.
 // (A selector, looked up each frame: the page builds that element itself.)
 const windowTarget=canvas.dataset.window||null;
-const WINDOW_PAD=48; // px the band reaches past the element, above and below
+// px the band reaches past the element's bottom: 0, so the stripes end where
+// the Peano section (and its frame, 48px further down) begins.
+const WINDOW_PAD=0;
 const WINDOW_LAYERS=4;
 // opacity: contrast of the full-contrast layer (the Cantor page defaults to
 // .5): a bit more in light mode, where the ink is pale, and less in dark.
-const WINDOW_COLORS={light:{background:'#ffffff',ink:'#d9d9d9',opacity:.4},dark:{background:'#000114',ink:'#5b594a',opacity:.24}};
+// Colored inks stand out more than the old grays (#d9d9d9 / #5b594a), so the
+// opacities are lower than with gray (.4 and .24) to stay as subtle.
+// inks: one shade of blue-purple per layer, front first (bluer in light mode,
+// brighter in dark mode to read on navy). topBoost: how much stronger the
+// stripes are at the band's top than at its bottom (1 = twice as strong).
+const WINDOW_COLORS={
+  light:{background:'#ffffff',inks:['#7f9ae0','#8c95dc','#6c8fda','#8aa4e8'],opacity:.22,topBoost:1},
+  dark:{background:'#000114',inks:['#7b82e0','#9b7fe0','#6f8fe8','#a99cf0'],opacity:.16,topBoost:.6},
+};
 const value=(control,fallback)=>control?Number(control.value):fallback;
 const middleFadeControl=document.querySelector('#middle-fade');
 middleFadeControl?.addEventListener('input',()=>{document.querySelector('#middle-fade-value').value=`${middleFadeControl.value}%`;schedule();});
@@ -206,9 +223,9 @@ function draw(){
  // In a window the band sits mid-screen, where the middle fade would hide it.
  gl.uniform1f(uniforms.middleFade,windowTarget?0:value(middleFadeControl,100)/100);
  // The window is fainter than the Cantor page's default.
- gl.uniform1f(uniforms.opacity,colors?colors.opacity:value(alpha,50)/100);
+ gl.uniform1f(uniforms.opacity,colors?colors.opacity:value(alpha,50)/100);gl.uniform1f(uniforms.topBoost,colors?colors.topBoost:0);
  gl.uniform3fv(uniforms.background,rgb(colors?colors.background:bg.value));
- gl.uniform3fv(uniforms.inks,colors?Array.from({length:8},()=>rgb(colors.ink)).flat():layerControls.flatMap(control=>rgb(control.value)));
+ gl.uniform3fv(uniforms.inks,colors?Array.from({length:8},(_,i)=>rgb(colors.inks[i%colors.inks.length])).flat():layerControls.flatMap(control=>rgb(control.value)));
  // The drift redraws every frame while the page is visible. It wraps at
  // the tile period (1 + gap plane widths), where the pattern repeats.
  const period=1+gap;

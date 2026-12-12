@@ -82,9 +82,24 @@ function updatePalette(){
   document.querySelector('#color-count-value').value=pairs;
   document.querySelectorAll('.color-pair').forEach(row=>row.hidden=Number(row.dataset.pair)>pairs);
   const colors=paletteControls.slice(0,count).map(control=>[1,3,5].map(i=>parseInt(control.value.slice(i,i+2),16)));
-  paletteColors=colors.map(color=>`rgb(${color.join(',')})`);
-  paletteRgb=colors;keyColors=new Map();
+  windowPalette=colors;
+  // Around a section the curve leaves out white: it cycles between the
+  // pairs' tinted colors only, (t1, t2), (t2, t1), … (website 0c73db7a).
+  const white=color=>color[0]+color[1]+color[2]>=3*250;
+  const tints=[];
+  for(let i=1;i<colors.length;i+=2){const pair=colors.slice(i,i+2),tint=pair.find(color=>!white(color));if(tint)tints.push(tint);}
+  sectionPalette=tints.length>1?[colors[0],...tints.flatMap((tint,i)=>[tint,tints[(i+1)%tints.length]])]:colors;
+  paletteSection=null;
   schedule();
+}
+let windowPalette=[],sectionPalette=[],paletteSection=null;
+// Uses the section palette while framing a section, else the window's.
+function usePalette(section){
+  if(paletteSection===section)return;
+  paletteSection=section;
+  paletteRgb=section?sectionPalette:windowPalette;
+  paletteColors=paletteRgb.map(color=>`rgb(${color.join(',')})`);
+  keyColors=new Map();
 }
 function updateColorControls(){
   const curve=fadeSpace==='curve';
@@ -107,7 +122,42 @@ let fadeKey='';
 // strips = dense part's vertical extent [top, bottom] as screen fractions,
 // set once per frame; modes without a dense interior split at the middle.
 let strips={top:0,bottom:0};
+// Section framing (as on the website's home page): with data-frame on the
+// canvas (a selector), the frames sit along that section's top and bottom
+// edges and move with the page instead of framing the window. The top frame
+// starts FRAME_TOP_GAP below the section's top, so plain background
+// separates it from what comes before (the Cantor stripes). Outside the frames
+// is plain background, and text no longer fades at the window's edges.
+const frameTarget=canvas.dataset.frame||null;
+// The curve there moves at FRAME_SPEED of the page's scroll, slower than the
+// page (parallax), and its outer edges are crisp (website 7f056f37).
+const FRAME_TOP_GAP=48,FRAME_SPEED=1/3;
+// Around a section the frame strips are FRAME_RAMP of the shorter window
+// side (the window's are the Frame width control), and the curve fades
+// toward the inside on an eased curve: visibility (1 - t)^FRAME_EASE across
+// the strip, so most of it is a long, soft tail (website 0c73db7a).
+const FRAME_RAMP=.24,FRAME_EASE=2.2,FRAME_STOPS=12;
+// Per frame: region = the section in window px, or null when framing the
+// window; span = what the fade runs across (the window, or the section
+// below its top gap); frameY = the frame strips' height around a section.
+let region=null,span={top:0,bottom:0},frameY=0;
+function updateRegion(w,h){
+  region=null;
+  if(!frameTarget)return;
+  const box=document.querySelector(frameTarget)?.getBoundingClientRect();
+  // Until the section exists, frame an empty span below the window.
+  region=box?{top:box.top,bottom:box.bottom}:{top:h,bottom:h};
+}
 function updateStrips(w,h){
+  if(region){
+    // As wide as the window's frames would be, at most half the section.
+    frameY=Math.max(0,Math.min(FRAME_RAMP*Math.min(w,h),(region.bottom-region.top-FRAME_TOP_GAP)/2));
+    span={top:region.top+FRAME_TOP_GAP,bottom:region.bottom};
+    const height=Math.max(span.bottom-span.top,1);
+    strips={top:frameY/height,bottom:1-frameY/height};
+    return;
+  }
+  span={top:0,bottom:h};
   const box=denseInterior(mode,w,h,shortSide,ramp);
   strips=box?{top:box.y0,bottom:box.y1}:{top:.5,bottom:.5};
 }
@@ -165,11 +215,20 @@ function keyColor(key){
 function fadeLines(w,h){
   const top=Math.min(Math.max(strips.top,0),1),bottom=Math.min(Math.max(strips.bottom,top),1);
   const [r,g,b]=paletteRgb[0].map(Math.round);
-  const fade=context.createLinearGradient(0,0,0,h);
-  fade.addColorStop(0,`rgba(${r},${g},${b},0)`);
-  fade.addColorStop(top,`rgba(${r},${g},${b},1)`);
-  fade.addColorStop(bottom,`rgba(${r},${g},${b},1)`);
-  fade.addColorStop(1,`rgba(${r},${g},${b},0)`);
+  const fade=context.createLinearGradient(0,span.top,0,span.bottom);
+  const color=alpha=>`rgba(${r},${g},${b},${alpha.toFixed(4)})`;
+  if(region){
+    // Eased fade, sampled in steps: full color at the crisp outer edges, then
+    // a long tail toward the inside.
+    const hidden=t=>1-(1-t)**FRAME_EASE;
+    for(let i=0;i<=FRAME_STOPS;i++)fade.addColorStop(top*i/FRAME_STOPS,color(hidden(i/FRAME_STOPS)));
+    for(let i=FRAME_STOPS;i>=0;i--)fade.addColorStop(1-top*i/FRAME_STOPS,color(hidden(i/FRAME_STOPS)));
+  }else{
+    fade.addColorStop(0,color(0));
+    fade.addColorStop(top,color(1));
+    fade.addColorStop(bottom,color(1));
+    fade.addColorStop(1,color(0));
+  }
   context.globalCompositeOperation='source-atop';
   context.fillStyle=fade;context.fillRect(0,0,w,h);
   context.globalCompositeOperation='source-over';
@@ -213,6 +272,7 @@ function solidInterior(w,h){
   return denseFillControl.checked?denseInterior(mode,w,h,shortSide,ramp):null;
 }
 function interiorRect(w,h){
+  if(region)return null;
   const box=solidInterior(w,h);
   if(!box)return null;
   // Snap to the finest cell grid so the fill edge meets the cell edges.
@@ -246,7 +306,10 @@ function draw(){
   scale=w/W;
   // The page scrolls at normal speed; the pattern follows at a fraction of
   // it, stopping at the end of the tall rectangle.
-  patternY=Math.min(scrollY*Number(speedControl.value),Math.max(0,H*scale-h));
+  updateRegion(w,h);
+  usePalette(Boolean(region));
+  // Around a section the pattern moves at a third of the page's speed.
+  patternY=Math.min(scrollY*(region?FRAME_SPEED:Number(speedControl.value)),Math.max(0,H*scale-h));
   publishFrame(w,h);
   updateStrips(w,h);
   // Time drift accumulates, so changing its speed never jumps the colors.
@@ -263,7 +326,12 @@ function draw(){
   if(lineOpacity>0){
     const interior=interiorRect(w,h);
     context.save();
-    if(interior){
+    if(region){
+      // Draw the curve only in the frame strips at the section's edges.
+      const frames=new Path2D();
+      frames.rect(0,span.top,w,frameY);frames.rect(0,span.bottom-frameY,w,frameY);
+      context.clip(frames);
+    }else if(interior){
       // Draw the curve only outside the dense interior.
       const outside=new Path2D();
       outside.rect(0,0,w,h);outside.rect(interior.x0,interior.y0,interior.x1-interior.x0,interior.y1-interior.y0);
@@ -278,9 +346,10 @@ function draw(){
       context.globalCompositeOperation='destination-in';context.fillStyle=`rgba(0,0,0,${lineOpacity})`;
       context.fillRect(0,0,w,h);context.globalCompositeOperation='source-over';
     }
-    fadeMiddle(w,h);
+    // Around a section, everything outside the frames is plain background.
+    if(!region)fadeMiddle(w,h);
   }
-  fadeBackground(w,h);
+  if(!region)fadeBackground(w,h);
 }
 // Thickness 1 fills the dense part: square cells are CELL apart. Gosper
 // steps are CELL long too; a CELL-wide stroke (rows are only ROW apart)
@@ -442,8 +511,9 @@ let frameKey='';
 // rather than the pattern's.
 const HEIGHT_MODES=['bottom','top','height-middle','top-bottom'];
 function publishFrame(w,h){
-  const reference=Math.min(w,h),y=ramp*(shortSide?reference:h);
-  const x=HEIGHT_MODES.includes(mode)?0:ramp*(shortSide?reference:w);
+  // Framing a section, the window has no frames for text to clear or fade at.
+  const reference=Math.min(w,h),y=frameTarget?0:ramp*(shortSide?reference:h);
+  const x=frameTarget||HEIGHT_MODES.includes(mode)?0:ramp*(shortSide?reference:w);
   const key=`${x}:${y}:${h}`;
   if(key===frameKey)return;
   frameKey=key;
