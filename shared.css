@@ -25,3 +25,6 @@
 .lipsum .brand-motif:not(.brand-flip) h2{font-size:clamp(48px,5vw,80px);line-height:1.08;letter-spacing:-.045em}
 .lipsum .brand-motif p:last-child{margin:0;max-width:34rem}
 @media(max-width:767px){.lipsum .brand-motif,.lipsum .brand-flip{grid-template-columns:1fr;gap:24px;min-height:0;padding:56px 0}.lipsum .brand-flip .brand-figure{order:0;justify-self:start;width:min(100%,240px)}.lipsum .brand-motif:not(.brand-flip) .brand-figure{width:120px}}
+
+/* Light/Dark toggle (presets.js), the one setting left on screen. */
+.theme-toggle{position:fixed;z-index:3;top:16px;right:16px;display:flex;background:#1d1e21f2;border:1px solid #3a3c41;border-radius:6px;overflow:hidden;font:14px "Schibsted Grotesk",system-ui,sans-serif}.theme-toggle button{padding:9px 13px;border:0;background:none;color:#9a9ea6;font:inherit;cursor:pointer}.theme-toggle button[aria-pressed=true]{color:#f2f3f5;background:#3a3c41}.theme-toggle button:focus-visible{outline:2px solid #8e9198;outline-offset:-3px}@media(max-width:500px){.theme-toggle{top:10px;right:10px}.theme-toggle button{padding:9px}}

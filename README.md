@@ -148,3 +148,7 @@ Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
 - The stripes' fade now starts a third of the way down: they fade out over the band's bottom two thirds of the window height (WINDOW_FADE 0.67, was 0.4), so they are already fading behind most of the text.
 - Instead, the stripes now fade across the whole band, starting right at the top of the page and reaching nothing at its bottom (WINDOW_FADE is gone).
 - Ported from website 7f056f37: the Peano section's frames have crisp outer edges (no 24px fade-in), and their curve moves at a third of the page's scroll speed (parallax) instead of with the page.
+
+- Settings panels hidden on both pages (the controls stay in the HTML with their default values, so the renderers read them as before). Light or dark now follows the system setting instead of the panel's preset buttons.
+- A Light/Dark toggle stays on screen (top right, both pages). A theme picked there carries over between pages; until one is picked, the page follows the system setting.
+- Peano slide: the figure's line is a full cell wide (was 90%), so neighboring lines leave no gaps. New copy: "Leave no gaps."

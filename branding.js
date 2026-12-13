@@ -44,7 +44,7 @@ function peanoLoop(){
 // snake passes it until SOLID of the time between snakes, then fades to 0
 // just before the next snake arrives, in FADE_STEPS steps small enough
 // (~0.6% opacity) that the tail fades smoothly, not in patches.
-const LAP=16000,SPAWN=LAP*.6,SOLID=.6,FADE_STEPS=160,CELLS=54,LINE=.9;
+const LAP=16000,SPAWN=LAP*.6,SOLID=.6,FADE_STEPS=160,CELLS=54,LINE=1;
 const TRAIL_MAX={light:.5,dark:1};
 // 0 = solid, FADE_STEPS = gone.
 function fadeStep(age){return age<SOLID?0:Math.ceil((age-SOLID)/(1-SOLID)*FADE_STEPS);}
@@ -193,7 +193,7 @@ export function brandingSection(){
     // As on the website's home page: Cantor first, filling the window, text
     // left and figure right; then Peano, figure left of a large headline.
     motif(cantorFigure(),'Cantor','Lightweight, yet deep','The Cantor set has uncountably many points, but its volume is 0. It represents how Cant0r is lightweight but has a depth of knowledge and capabilities.',true),
-    motif(peanoFigure(),'Peano','Cover more ground','The Peano curve covers an n-dimensional space in finite time. It represents our agents covering the vast space of possibilities or possible security vulnerabilities.'),
+    motif(peanoFigure(),'Peano','Leave no gaps.','The search space of software is vast, and attackers only need one gap. Peano’s security models explore all of it.'),
   );
   return section;
 }

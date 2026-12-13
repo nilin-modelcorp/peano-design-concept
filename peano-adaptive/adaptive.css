@@ -14,3 +14,4 @@
    inner part is a faint, soft tail, so the padding clears only their stronger
    outer part and its content is centered between them. */
 .lipsum .brand-motif:not(.brand-flip){box-sizing:border-box;min-height:100vh;align-content:center;padding:calc(15vmin + 96px) 0 calc(15vmin + 48px)}
+.density-panel[hidden]{display:none}

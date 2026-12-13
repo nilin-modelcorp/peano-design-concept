@@ -55,7 +55,14 @@ for(const button of buttons)button.addEventListener('click',()=>{
 });
 for(const input of [controls.background,...controls.patterns,controls.text])input?.addEventListener('input',markActive);
 
-// A preset picked on either page carries over; otherwise each page keeps its default.
-let saved=null;
-try{saved=localStorage.getItem(STORAGE_KEY);}catch{}
-if(saved)apply(saved);else markActive();
+// The settings panel is hidden; only the Light/Dark toggle shows. A theme
+// picked there carries over between pages; until one is picked, the page
+// follows the system's light or dark setting, live.
+const scheme=matchMedia('(prefers-color-scheme: light)');
+const followSystem=()=>{
+  let saved=null;
+  try{saved=localStorage.getItem(STORAGE_KEY);}catch{}
+  apply(PRESETS[saved]?saved:scheme.matches?'light':'dark');
+};
+scheme.addEventListener('change',followSystem);
+followSystem();
