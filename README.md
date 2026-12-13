@@ -1,5 +1,11 @@
 # Peano design concepts
 
+<img width="1471" height="759" alt="image" src="https://github.com/user-attachments/assets/fa6b25f6-44ac-4c19-b72b-ada12577d0da" />
+
+<img width="1458" height="741" alt="image" src="https://github.com/user-attachments/assets/275c152f-6cdb-44eb-8ce6-c2388dedfbdd" />
+
+
+
 Two buildless, full-window mathematical design studies:
 
 - **Peano** (`/peano-adaptive/`): a tall rectangular Gilbert curve with viewport-relative subdivision density. Switch between alpha blending and continuous geometry interpolation.
