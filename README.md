@@ -152,3 +152,4 @@ Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
 - Settings panels hidden on both pages (the controls stay in the HTML with their default values, so the renderers read them as before). Light or dark now follows the system setting instead of the panel's preset buttons.
 - A Light/Dark toggle stays on screen (top right, both pages). A theme picked there carries over between pages; until one is picked, the page follows the system setting.
 - Peano slide: the figure's line is a full cell wide (was 90%), so neighboring lines leave no gaps. New copy: "Leave no gaps."
+- The Cantor tab is gone from the nav; the Cantor page is still at /cantor-adaptive/.
