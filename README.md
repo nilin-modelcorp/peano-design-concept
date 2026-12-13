@@ -153,3 +153,5 @@ Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
 - A Light/Dark toggle stays on screen (top right, both pages). A theme picked there carries over between pages; until one is picked, the page follows the system setting.
 - Peano slide: the figure's line is a full cell wide (was 90%), so neighboring lines leave no gaps. New copy: "Leave no gaps."
 - The Cantor tab is gone from the nav; the Cantor page is still at /cantor-adaptive/.
+- Frame curve tints are twice as saturated (#cd8f8f, #849acd; were #bca0a0, #98a2b9).
+- The nav (the lone Peano tab) is gone from both pages.
