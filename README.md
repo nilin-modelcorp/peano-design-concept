@@ -161,3 +161,22 @@ Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
 - The Cantor tab is gone from the nav; the Cantor page is still at /cantor-adaptive/.
 - Frame curve tints are twice as saturated (#cd8f8f, #849acd; were #bca0a0, #98a2b9).
 - The nav (the lone Peano tab) is gone from both pages.
+- Cantor figure animation (branding.js): the Cantor ladder (rows, each keeping the outer 2/5 of the row above) starts with a few rows, compresses in y while the row gaps close, slides up out of the box until only vertical lines (level 5) remain, then splits in y level by level into the 2D Cantor set, holds, fades and loops (~11s, no pause at the start, the y split over 4s, starting while the slide is still settling). Every movement eases in and out (smootherstep) and the phases overlap, so nothing moves linearly in time. Reduced motion shows the final 2D set.
+- Cantor figure ends with a 3D flip: the 2D set, as a slab as thick as the ladder's first bar, tips back about its top back edge in perspective (eye at the bar's middle height, 2.6 box-widths away) until seen edge-on as a bar at the top; faces lit from the viewer, drawn far to near. Loop ~13s.
+- The flip's depth grows with it, from 0 to the bar thickness, so it is invisible as the flip starts.
+- The flip's faces fade along the depth: side faces go from their shade at the front edge to 20% of it at the back; back faces stay at 20%.
+- Over the flip's second half, that along-the-stick fade crosses over to a fade by how deep each whole stick lies (near the hinge full, far edge 20%).
+- Last, the flipped bar settles: far sticks grow to full bar height and spread into the gaps (each to its column plus half of each neighboring gap; the nearest row keeps its columns), so the bar fills. Loop ~14s.
+- Cantor loop is now seamless (~13s, no fade): it starts with the ladder rows spread far apart (only the top bar shows), they rush in, and the flipped bar settles back into exactly that first frame (depth fade lifting as it settles).
+- Add `?cantor-t=<seconds>` to a page URL to freeze the Cantor figure at that moment.
+- Rows fade into view from the bottom as they come in (the fade lifts by ~3.8s), and the 3D flip and settle are faster (flip 1.7s, settle 1.6s; loop ~11.6s).
+- Row spacing shrinks geometrically, so the first rows come in fast.
+- Rows coming in, the ladder sliding up and the flip gather speed more gently (smootherstep of u^1.6); the flip starts 0.2s earlier to make room.
+- No dwell on the single bar: the second row starts at the box's bottom edge, the rows come in with the regular ease from t=0, and the loop has no hold.
+- The bottom fade no longer lifts separately: it shrinks toward the bottom edge as the rows come in, gone when they are in.
+- The ladder starts sliding up at 1.4s (was 2.2s), while the rows are still coming in.
+- Cantor loops overlap: after the first, each starts 0.9s before the last bar has settled, so new rows come in while it settles (period ~10.4s). `?cantor-t=` now takes global time (past 10.4s shows the overlap).
+- The ladder starts sliding up at 0.8s, well before the rows have all come in.
+- No jump where the 3D part starts or where loops hand over: both parts draw through the same off-screen layer, 3D corners snap to whole pixels at those moments, and the settling bar lands on the next loop's (already moving) first bar. Checked pixel-identical across both switches.
+- The y split starts at 3.4s (was 4.2s), while the ladder is still sliding up.
+- The flip angle eases in more gently (smootherstep of u^2.8 over 2.3s from 8.0s) and peaks faster (~138°/s, was ~111°/s).
