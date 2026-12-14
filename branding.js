@@ -111,9 +111,9 @@ function peanoFigure(){
 //  5. The 2D set flips up in 3D, in perspective: it is a slab as thick as
 //     the ladder's first bar, hinged at its top back edge, and tips back
 //     until it is seen edge-on, a bar at the top of the box.
-//  6. The bar settles into the ladder's first bar: far sticks grow to its
-//     height, spread into the gaps and brighten, until it is one solid bar,
-//     exactly step 1's first frame, so the loop starts over with no seam.
+//  6. The edge-on slab cross-fades (alpha) into the ladder's first bar, a
+//     solid bar, exactly step 1's first frame, so the loop starts over with
+//     no seam.
 //     After the first loop, the next one's rows start coming in while the
 //     bar is still settling (NEXT_EARLY).
 // No motion is linear in time: each eases in and out (smootherstep, so even
@@ -129,12 +129,14 @@ const ROW_START={h:.16,gap:.84},ROW_END=1/8;
 // view as they rise. The fade starts at BOTTOM_FADE (down to the bottom
 // edge) and shrinks toward the bottom edge with the compression, gone as it
 // ends.
-const COMPRESS=[0,2.4],SLIDE=[0.8,4.8],SPLIT=[3.4,7.4],FLIP=[8,10.3],SETTLE=[9.7,11.3],BOTTOM_FADE=.45;
-// Loops overlap: each one after the first starts NEXT_EARLY seconds before
-// the last one's bar has settled, so new rows already come in while it
-// settles (the new loop's own first bar waits until then).
-const SLIDE_SHARE=.5,THIN=[.3,4.6];
-const NEXT_EARLY=.9,PERIOD=SETTLE[1]-NEXT_EARLY;
+const COMPRESS=[0,2.4],SLIDE=[0.8,4.8],SPLIT=[3.4,7.4],FLIP=[8,10.3],SETTLE=[10.1,10.5],BOTTOM_FADE=.45;
+// Loops overlap: each one after the first starts at PERIOD, NEXT_EARLY
+// seconds before the last one's bar has settled, so new rows already come
+// in while it settles (the new loop's own first bar waits until then). The
+// first new row takes about .6s to show (it starts slowly, under the bottom
+// fade), so starting at 9.7s brings it in just as the flip lands (FLIP[1]).
+const SLIDE_SHARE=.5,THIN=[.3,4.6],ROLL=[3.4,5.2];
+const PERIOD=9.7,NEXT_EARLY=SETTLE[1]-PERIOD;
 // Light mode draws in solid black; dark mode in the text color at 90%.
 const CANTOR_MAX={light:1,dark:.9};
 const smoother=t=>t*t*t*(t*(6*t-15)+10);
@@ -150,11 +152,19 @@ const FLIP_SOFT=2.8;
 // Intervals of [0,1] kept at a split amount: level j's middle gap opens,
 // eased, as the amount goes from j to j+SPLIT_OVERLAP.
 const SPLIT_MAX=Y_LEVELS-1+SPLIT_OVERLAP;
-function cantorIntervals(amount,overlap=1){
+// `roll` (0 to 1), if given, places the first cut instead: it rolls in from
+// the box's bottom edge up to the middle, slowing as it comes (eased out),
+// while it widens to its full 1/5.
+function cantorIntervals(amount,overlap=1,roll){
   let pieces=[[0,1]];
   // With overlap, levels stop at Y_LEVELS (the y split), so it ends with the
   // same pieces as x.
   for(let j=0;j<(overlap===1?amount:Math.min(amount,Y_LEVELS));j++){
+    if(j===0&&roll!==undefined){
+      const centre=1-.5*(1-(1-roll)**3),half=GAP/2*(1-(1-roll)**2);
+      pieces=[[0,centre-half],[Math.min(1,centre+half),1]].filter(([a,b])=>b>a);
+      continue;
+    }
     const open=overlap===1?Math.min(1,amount-j):smoother(Math.min(1,(amount-j)/overlap));
     const keep=(1-GAP*open)/2;
     pieces=pieces.flatMap(([a,b])=>[[a,a+keep*(b-a)],[b-keep*(b-a),b]]);
@@ -208,63 +218,71 @@ let flipBlocks=null;
 //  - late: each stick is even along its own length, and whole sticks fade
 //    with how deep they lie once flipped: full near the hinge (y=0, nearest
 //    the viewer), DEPTH_FADE at the far edge (y=1).
-// Then, as the flip settles (`settle`), the far sticks grow to the bar's
-// full height and spread into the gaps: every corner moves, on screen, from
-// its perspective position toward a flat bar from y=0 to THICK. The nearest
-// row of sticks keeps its own columns; every farther stick widens to its
-// column's cell (the column plus half of each neighboring gap), so together
-// they fill the bar. The depth fade lifts as they settle, so the settled bar
-// is the text color throughout, the same as the ladder's first bar.
 const DEPTH_FADE=.2;
-const CELLS_X=X_PIECES[X_LEVELS].map(([x0,x1],i,all)=>[i?(all[i-1][1]+x0)/2:0,i<all.length-1?(x1+all[i+1][0])/2:1]);
-// While it flips, the slab also spins a quarter turn in its own plane (by
-// `spin`, about the square's center, clockwise as first seen), with the same
-// easing as the flip. The set looks the same turned a quarter, so it ends as
-// it would without the spin, but each block ends where another started: a
-// block's final column comes from its y extent (x' = 1−y once turned), and
-// its depth once flipped from its x (y' = x).
+// While it flips, the slab also spins SPIN in its own plane (about the
+// square's center, clockwise as first seen), with the same easing as the
+// flip. At 135° the set lies on the diagonal, so seen edge-on its sticks
+// spread across the bar evenly, without big holes.
+const SPIN=Math.PI*3/4;
 // Screen corners are pulled toward whole pixels by `snap`, which is 1 as the
-// flip starts and as the bar finishes settling: there the 3D drawing lands
-// on exactly the pixels of the flat drawing (whose edges snap to pixels), so
+// flip starts: there the 3D drawing lands on exactly the pixels of the flat
+// drawing (whose edges snap to pixels), so
 // the switch between the two shows no change.
-function paintFlip(target,size,angle,spin,thick,late,settle,snap,bar,fg,bg){
-  const column=(a,b)=>X_PIECES[X_LEVELS].findIndex(([x0,x1])=>Math.abs(x0-a)<1e-9&&Math.abs(x1-b)<1e-9);
-  // Each block: its x and y extents, and the cell its stick settles into
-  // (its own column if it ends in the nearest row, else its column's cell).
-  flipBlocks??=cantorIntervals(SPLIT_MAX,SPLIT_OVERLAP).flatMap(([y0,y1])=>X_PIECES[X_LEVELS].map(([x0,x1])=>[[x0,x1],[y0,y1],x0===0?[1-y1,1-y0]:CELLS_X[column(1-y1,1-y0)]]));
-  const cs=Math.cos(spin),ss=Math.sin(spin);
-  const turnIn=([x,y,z])=>[.5+(x-.5)*cs-(y-.5)*ss,.5+(x-.5)*ss+(y-.5)*cs,z];
-  const c=Math.cos(angle),s=Math.sin(angle),zs=[-thick,0];
-  const turn=([x,y,z])=>{const rz=z+thick;return [x,y*c+rz*s,-y*s+rz*c-thick];};
-  const project=([x,y,z])=>{const k=EYE[2]/(EYE[2]-z);return [(EYE[0]+(x-EYE[0])*k)*size,(EYE[1]+(y-EYE[1])*k)*size];};
+// A slab point [x,y,z] shrunk by `scale` and spun by `spin` in its plane
+// (about the square's center), then flipped by `angle` about its top back
+// edge.
+function slabTurn(spin,angle,thick,scale){
+  const cs=Math.cos(spin)*scale,ss=Math.sin(spin)*scale,c=Math.cos(angle),s=Math.sin(angle);
+  return ([x,y,z])=>{
+    [x,y]=[.5+(x-.5)*cs-(y-.5)*ss,.5+(x-.5)*ss+(y-.5)*cs];
+    const rz=z+thick;return [x,y*c+rz*s,-y*s+rz*c-thick];
+  };
+}
+// Turned 135°, the square spans √2 across, so as it flips the 2D set
+// shrinks (to SHRINK, with the flip's easing) and the view goes from
+// perspective to orthographic (the eye backs off to infinity): edge-on it
+// is then exactly as wide as the box and exactly THICK high, the bar it
+// fades into.
+const SHRINK=Math.SQRT1_2;
+function paintFlip(target,size,angle,spin,thick,scale,ortho,late,snap,fg,side,bg){
+  // Each block: its x and y extents.
+  flipBlocks??=cantorIntervals(SPLIT_MAX,SPLIT_OVERLAP).flatMap(ys=>X_PIECES[X_LEVELS].map(xs=>[xs,ys]));
+  const cs=Math.cos(spin),ss=Math.sin(spin),c=Math.cos(angle),s=Math.sin(angle),zs=[-thick,0];
+  const turn=slabTurn(spin,angle,thick,scale);
+  // The eye's distance grows from EYE[2] to (nearly) infinity with `ortho`.
+  const eye=[EYE[0],EYE[1],Math.min(1e4,EYE[2]/Math.max(1e-9,1-ortho))];
+  const project=([x,y,z])=>{const k=eye[2]/(eye[2]-z);return [(eye[0]+(x-eye[0])*k)*size,(eye[1]+(y-eye[1])*k)*size];};
   const normals=FACES.map(([[mx,my,nz]])=>{const nx=mx*cs-my*ss,ny=mx*ss+my*cs;return [nx,ny*c+nz*s,-ny*s+nz*c];});
-  const mix=k=>`rgb(${bg.map((v,i)=>Math.round(v+(fg[i]-v)*Math.min(1,k))).join(',')})`;
+  // Front and back are the text color, the four sides the accent.
+  const mix=(k,f)=>{const c=f<2?fg:side;return `rgb(${bg.map((v,i)=>Math.round(v+(c[i]-v)*Math.min(1,k))).join(',')})`;};
   const light=normals.map(([nx,ny,nz])=>.35+.65*Math.max(0,(nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2])/LIGHT[2]));
   const along=DEPTH_FADE+(1-DEPTH_FADE)*late;
   const faces=[];
-  for(const [xs,ys,cell] of flipBlocks)FACES.forEach(([,corners],f)=>{
-    const points=corners.map(([i,j,k])=>turn(turnIn([xs[i],ys[j],zs[k]])));
+  for(const [xs,ys] of flipBlocks)FACES.forEach(([,corners],f)=>{
+    const points=corners.map(([i,j,k])=>turn([xs[i],ys[j],zs[k]]));
     const n=normals[f],p=points[0];
-    if(n[0]*(EYE[0]-p[0])+n[1]*(EYE[1]-p[1])+n[2]*(EYE[2]-p[2])<=0)return;
-    let depth=0;for(const q of points)depth+=(q[0]-EYE[0])**2+(q[1]-EYE[1])**2+(q[2]-EYE[2])**2;
+    if(n[0]*(eye[0]-p[0])+n[1]*(eye[1]-p[1])+n[2]*(eye[2]-p[2])<=0)return;
+    let depth=0;for(const q of points)depth+=(q[0]-eye[0])**2+(q[1]-eye[1])**2+(q[2]-eye[2])**2;
     const screen=points.map((q,n)=>{
-      let [x,y]=project(q);
-      if(settle>0){const [,j,k]=corners[n];x+=(cell[1-j]*size-x)*settle;y+=(bar[k]*size-y)*settle;}
+      const [x,y]=project(q);
       return snap>0?[x+(Math.round(x)-x)*snap,y+(Math.round(y)-y)*snap]:[x,y];
     });
     const deepY=.5+((xs[0]+xs[1])/2-.5)*ss+((ys[0]+ys[1])/2-.5)*cs;
-    faces.push([depth,f,screen,corners,1-late*(1-settle)*(1-DEPTH_FADE)*Math.min(1,Math.max(0,deepY))]);
+    faces.push([depth,f,screen,corners,1-late*(1-DEPTH_FADE)*Math.min(1,Math.max(0,deepY))]);
   });
-  faces.sort((a,b)=>b[0]-a[0]);
+  // Far to near, but the front faces (the Cantor squares) last: they all lie
+  // on the slab's front plane, which nothing of the slab is in front of, and
+  // sorting by distance alone let neighbours' long sides cover them.
+  faces.sort((a,b)=>(a[1]===0)-(b[1]===0)||b[0]-a[0]);
   for(const [,f,points,corners,deep] of faces){
-    const k=light[f]*deep,solid=mix(f===1?k*along:k);
+    const k=light[f]*deep,solid=mix(f===1?k*along:k,f);
     if(f<2)target.fillStyle=solid;
     else{
       // Side faces: gradient from the back edge's midpoint to the front edge's.
       const mid=z=>{const q=points.filter((_,i)=>corners[i][2]===z);return [(q[0][0]+q[1][0])/2,(q[0][1]+q[1][1])/2];};
       const [bx,by]=mid(0),[fx,fy]=mid(1);
       if(along>.999||Math.hypot(fx-bx,fy-by)<.5)target.fillStyle=solid;
-      else{const gradient=target.createLinearGradient(bx,by,fx,fy);gradient.addColorStop(0,mix(k*along));gradient.addColorStop(1,solid);target.fillStyle=gradient;}
+      else{const gradient=target.createLinearGradient(bx,by,fx,fy);gradient.addColorStop(0,mix(k*along,f));gradient.addColorStop(1,solid);target.fillStyle=gradient;}
     }
     target.beginPath();
     points.forEach(([x,y],i)=>i?target.lineTo(x,y):target.moveTo(x,y));
@@ -272,13 +290,43 @@ function paintFlip(target,size,angle,spin,thick,late,settle,snap,bar,fg,bg){
   }
 }
 const rgbOf=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
-const FIGURE_PAD=.25;
+const FIGURE_PAD=.25,WIPE_SOFT=.6,SPEED=1.3;
+// The accent: the first bar, the slab's sides, and so the bar it ends as.
+// Per theme: the accent (the first bar, the slab's sides, and so the bar it
+// ends as) and a violet the gradient passes through on its way from the
+// accent to the text color. Dark mode's orange is softer, so it sits with
+// the 90% text color rather than shouting over it.
+const ACCENTS={
+  dark:{accent:[238,150,96],via:[178,160,232]},
+  light:{accent:[226,110,40],via:[128,92,206]},
+};
+// SATURATION scales both colors' chroma (in OKLab), keeping lightness and hue.
+const ACCENT_ROWS=3,SATURATION=.7;
+// Colors are mixed in OKLab, so the gradient goes evenly in lightness and
+// hue instead of through the muddy middle a plain RGB mix gives.
+const toLinear=c=>{c/=255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;};
+const fromLinear=c=>255*(c<=.0031308?12.92*c:1.055*c**(1/2.4)-.055);
+function toOklab(rgb){
+  const [r,g,b]=rgb.map(toLinear);
+  const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
+  return [.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s];
+}
+function fromOklab([L,a,b]){
+  const l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.291485548*b)**3;
+  return [4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s].map(c=>Math.round(Math.min(255,Math.max(0,fromLinear(c)))));
+}
+const soften=rgb=>{const [L,a,b]=toOklab(rgb);return fromOklab([L,a*SATURATION,b*SATURATION]);};
+// Accent → via → text, at u from 0 to 1.
+function accentRamp(accent,via,text){
+  const [A,V,T]=[accent,via,text].map(toOklab),lerp=(p,q,u)=>p.map((v,i)=>v+(q[i]-v)*u);
+  return u=>`rgb(${fromOklab(u<.5?lerp(A,V,u*2):lerp(V,T,u*2-1))})`;
+}
 function cantorFigure(){
   const canvas=document.createElement('canvas');canvas.className='cantor-figure';
   canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Cantor set: a ladder of rows compressing into vertical lines, splitting into the two-dimensional Cantor set, then flipping up into a bar');
   const context=canvas.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)');
   let frame=0,visible=true,elapsed=0,last=0;
-  const layer=document.createElement('canvas');
+  const layer=document.createElement('canvas'),slab=document.createElement('canvas');
   // Paints global time `time`: the current loop at time % PERIOD and, in the
   // overlap, the previous loop's bar still settling on top of it.
   // The canvas reaches FIGURE_PAD of the box past each side (shared.css), so
@@ -295,6 +343,7 @@ function cantorFigure(){
     let color=getComputedStyle(canvas).color,[r,g,b]=color.match(/[\d.]+/g).map(Number);
     const dark=.2126*r+.7152*g+.0722*b>128,alpha=CANTOR_MAX[dark?'dark':'light'];
     if(!dark){color='rgb(0,0,0)';r=g=b=0;}
+    const [accent,via]=Object.values(ACCENTS[dark?'dark':'light']).map(soften);
     const background=document.querySelector('#background-color')?.value;
     const bg=/^#[0-9a-f]{6}$/i.test(background??'')?rgbOf(background):dark?[0,1,20]:[255,255,255];
     // Both parts are drawn opaque off screen, then laid on at the figure's
@@ -303,14 +352,44 @@ function cantorFigure(){
     const target=layer.getContext('2d');
     const lay=()=>{context.globalAlpha=alpha;context.drawImage(layer,0,0);context.globalAlpha=1;};
     // `bar` is where the bar settles, [top, bottom]: the first bar of the loop
-    // that takes over from it (by then already moving).
+    // that takes over from it (by then already moving). As it settles the
+    // slab, drawn opaque on its own, cross-fades into that bar: the two are
+    // added ('lighter') at 1−settle and settle, so where they overlap the sum
+    // is opaque, and at the end it is just the bar, drawn with the ladder's
+    // pixel rounding.
+    if(slab.width!==full)slab.width=slab.height=full;
+    const slabContext=slab.getContext('2d');
+    // The cross-fade sweeps up from the bar's bottom edge: at height v in
+    // the bar (0 top, 1 bottom) the bar shows by `wipe`, a ramp WIPE_SOFT of
+    // the bar tall moving up as it settles. The slab is masked by the
+    // complement, so the two still add up to opaque.
+    const wipe=(settle,v)=>Math.min(1,Math.max(0,(settle*(1+WIPE_SOFT)-(1-v))/WIPE_SOFT));
+    const wipeGradient=(context,settle,bar,rgb)=>{
+      const gradient=context.createLinearGradient(0,pad+bar[0]*size,0,pad+bar[1]*size);
+      for(let i=0;i<=8;i++)gradient.addColorStop(i/8,`rgba(${rgb},${wipe(settle,i/8)})`);
+      return gradient;
+    };
     const drawFlip=(t,bar=[0,THICK])=>{
-      const flip=easeSoft(t,FLIP,FLIP_SOFT);
+      const flip=easeSoft(t,FLIP,FLIP_SOFT),settle=ease(t,SETTLE);
       target.clearRect(0,0,full,full);
-      const settle=ease(t,SETTLE);
-      target.save();target.translate(pad,pad);
-      paintFlip(target,size,Math.PI/2*flip,Math.PI/2*flip,THICK*flip,ease(t,[(FLIP[0]+FLIP[1])/2,FLIP[1]]),settle,Math.max(1-smoother(Math.min(1,flip/.15)),settle),bar,[r,g,b],bg);
-      target.restore();
+      if(settle<1){
+        slabContext.clearRect(0,0,full,full);
+        slabContext.save();slabContext.translate(pad,pad);
+        paintFlip(slabContext,size,Math.PI/2*flip,SPIN*flip,THICK*flip,1-(1-SHRINK)*flip,flip,ease(t,[(FLIP[0]+FLIP[1])/2,FLIP[1]]),1-smoother(Math.min(1,flip/.15)),[r,g,b],accent,bg);
+        slabContext.restore();
+        if(settle>0){
+          slabContext.globalCompositeOperation='destination-out';
+          slabContext.fillStyle=wipeGradient(slabContext,settle,bar,'0,0,0');slabContext.fillRect(0,0,full,full);
+          slabContext.globalCompositeOperation='source-over';
+        }
+        target.drawImage(slab,0,0);
+      }
+      if(settle>0){
+        const px=v=>Math.round(v*size),top=px(bar[0]);
+        target.globalCompositeOperation='lighter';
+        target.fillStyle=wipeGradient(target,settle,bar,accent);target.fillRect(pad,pad+top,px(1),px(bar[1])-top);
+        target.globalCompositeOperation='source-over';
+      }
       lay();
     };
     if(t>FLIP[0])drawFlip(t);
@@ -318,14 +397,27 @@ function cantorFigure(){
     else{
       target.clearRect(0,0,full,full);
       target.save();target.translate(pad,pad);target.beginPath();target.rect(0,0,size,size);target.clip();
-      drawLadder(target,t,size,color,previous!==null);
+      drawLadder(target,t,size,color,accentRamp(accent,via,[r,g,b]),previous!==null);
       target.restore();lay();
     }
-    if(previous!==null){const {h,thin,offset}=cantorState(t);drawFlip(previous,[offset,offset+h*thin]);}
+    // The ladder is clipped to the box, so the bar's target is too: with the
+    // loops overlapping longer, the first row has begun sliding up past the
+    // top by the time the bar settles.
+    if(previous!==null){const {h,thin,offset}=cantorState(t);drawFlip(previous,[Math.max(0,offset),offset+h*thin]);}
   }
-  function drawLadder(context,t,size,color,skipFirst){
+  function drawLadder(context,t,size,color,ramp,skipFirst){
     const {h,gap,thin,offset,ySplit}=cantorState(t);
-    context.fillStyle=color;
+    // The first row is the accent, shading through violet to the text color
+    // by the bottom of row ACCENT_ROWS. The gradient is pinned to the rows, so it compresses
+    // with them as they thin and is gone once they are.
+    const rowBottom=n=>offset+(n+1)*h*thin+n*gap;
+    const from=rowBottom(0)*size,to=rowBottom(ACCENT_ROWS)*size;
+    if(to-from>.01){
+      const gradient=context.createLinearGradient(0,from,0,to);
+      for(let i=0;i<=12;i++)gradient.addColorStop(i/12,ramp(i/12));
+      context.fillStyle=gradient;
+    }
+    else context.fillStyle=color;
     // Bands of rows: one per row down to X_LEVELS; rows past it all look
     // alike, so once the gaps are closed they draw as one band.
     const bands=[];
@@ -338,7 +430,7 @@ function cantorFigure(){
     // Edges snap to pixels the same way on both sides, so touching rows and
     // pieces meet without seams.
     const px=v=>Math.round(v*size);
-    for(const [y0,y1] of cantorIntervals(ySplit,SPLIT_OVERLAP))for(const [top,bottom,pieces] of bands){
+    for(const [y0,y1] of cantorIntervals(ySplit,SPLIT_OVERLAP,Math.min(1,Math.max(0,(t-ROLL[0])/(ROLL[1]-ROLL[0])))))for(const [top,bottom,pieces] of bands){
       const a=px(Math.max(y0,top,0)),z=px(Math.min(y1,bottom,1));
       if(z<=a)continue;
       for(const [x0,x1] of pieces){const left=px(x0);context.fillRect(left,a,Math.max(1,px(x1)-left),z-a);}
@@ -354,7 +446,9 @@ function cantorFigure(){
   }
   // ?cantor-t=<seconds> freezes the animation at that moment, for checking.
   const frozen=Number(new URLSearchParams(location.search).get('cantor-t'))||null;
-  const time=()=>frozen??(still.matches?(SPLIT[1]+FLIP[0])/2:elapsed/1000);
+  // The timeline above is in animation seconds; it plays SPEED times as fast
+  // (?cantor-t is in animation seconds too).
+  const time=()=>frozen??(still.matches?(SPLIT[1]+FLIP[0])/2:elapsed/1000*SPEED);
   function tick(now){
     frame=0;
     // Time advances only while animating, so it resumes where it paused.
