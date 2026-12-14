@@ -134,7 +134,8 @@ const COMPRESS=[0,2.4],SLIDE=[0.8,4.8],SPLIT=[3.4,7.4],FLIP=[8,10.3],SETTLE=[9.7
 // the last one's bar has settled, so new rows already come in while it
 // settles (the new loop's own first bar waits until then).
 const NEXT_EARLY=.9,PERIOD=SETTLE[1]-NEXT_EARLY;
-const CANTOR_MAX={light:.6,dark:.9};
+// Light mode draws in solid black; dark mode in the text color at 90%.
+const CANTOR_MAX={light:1,dark:.9};
 const smoother=t=>t*t*t*(t*(6*t-15)+10);
 const ease=(t,[start,end])=>smoother(Math.min(1,Math.max(0,(t-start)/(end-start))));
 // Like ease, but with a longer, gentler start (time is warped by u^SOFT_START
@@ -264,8 +265,9 @@ function cantorFigure(){
     if(canvas.width!==size||canvas.height!==size)canvas.width=canvas.height=size;
     context.clearRect(0,0,size,size);
     const t=time%PERIOD,previous=time>=PERIOD&&t<NEXT_EARLY?t+PERIOD:null;
-    const color=getComputedStyle(canvas).color,[r,g,b]=color.match(/[\d.]+/g).map(Number);
+    let color=getComputedStyle(canvas).color,[r,g,b]=color.match(/[\d.]+/g).map(Number);
     const dark=.2126*r+.7152*g+.0722*b>128,alpha=CANTOR_MAX[dark?'dark':'light'];
+    if(!dark){color='rgb(0,0,0)';r=g=b=0;}
     const background=document.querySelector('#background-color')?.value;
     const bg=/^#[0-9a-f]{6}$/i.test(background??'')?rgbOf(background):dark?[0,1,20]:[255,255,255];
     // Both parts are drawn opaque off screen, then laid on at the figure's

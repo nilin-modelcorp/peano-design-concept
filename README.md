@@ -180,3 +180,4 @@ Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
 - No jump where the 3D part starts or where loops hand over: both parts draw through the same off-screen layer, 3D corners snap to whole pixels at those moments, and the settling bar lands on the next loop's (already moving) first bar. Checked pixel-identical across both switches.
 - The y split starts at 3.4s (was 4.2s), while the ladder is still sliding up.
 - The flip angle eases in more gently (smootherstep of u^2.8 over 2.3s from 8.0s) and peaks faster (~138°/s, was ~111°/s).
+- In light mode the Cantor figure is solid black (was the text color at 60%).
