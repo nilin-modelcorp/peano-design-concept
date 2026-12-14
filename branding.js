@@ -220,10 +220,11 @@ let flipBlocks=null;
 //    the viewer), DEPTH_FADE at the far edge (y=1).
 const DEPTH_FADE=.2;
 // While it flips, the slab also spins SPIN in its own plane (about the
-// square's center, clockwise as first seen), with the same easing as the
-// flip. At 135° the set lies on the diagonal, so seen edge-on its sticks
-// spread across the bar evenly, without big holes.
-const SPIN=Math.PI*3/4;
+// square's center, counterclockwise as first seen: negative, since y points
+// down), with the same easing as the flip. At 135° the set lies on the
+// diagonal, so seen edge-on its sticks spread across the bar evenly, without
+// big holes.
+const SPIN=-Math.PI*3/4;
 // Screen corners are pulled toward whole pixels by `snap`, which is 1 as the
 // flip starts: there the 3D drawing lands on exactly the pixels of the flat
 // drawing (whose edges snap to pixels), so
@@ -290,7 +291,7 @@ function paintFlip(target,size,angle,spin,thick,scale,ortho,late,snap,fg,side,bg
   }
 }
 const rgbOf=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
-const FIGURE_PAD=.25,WIPE_SOFT=.6,SPEED=1.3;
+const FIGURE_PAD=.25,WIPE_SOFT=.6,SPEED=2.6;
 // The accent: the first bar, the slab's sides, and so the bar it ends as.
 // Per theme: the accent (the first bar, the slab's sides, and so the bar it
 // ends as) and a blue-leaning violet (periwinkle) the gradient passes through on its way from the
@@ -453,8 +454,10 @@ function cantorFigure(){
   // ?cantor-t=<seconds> freezes the animation at that moment, for checking.
   const frozen=Number(new URLSearchParams(location.search).get('cantor-t'))||null;
   // The timeline above is in animation seconds; it plays SPEED times as fast
-  // (?cantor-t is in animation seconds too).
-  const time=()=>frozen??(still.matches?(SPLIT[1]+FLIP[0])/2:elapsed/1000*SPEED);
+  // (?cantor-t is in animation seconds too). It starts at the flip (FLIP[0]):
+  // the page opens on the flat 2D set, which tips up into the bar, and the
+  // ladder comes in from there.
+  const time=()=>frozen??(still.matches?(SPLIT[1]+FLIP[0])/2:FLIP[0]+elapsed/1000*SPEED);
   function tick(now){
     frame=0;
     // Time advances only while animating, so it resumes where it paused.
