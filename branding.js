@@ -133,6 +133,7 @@ const COMPRESS=[0,2.4],SLIDE=[0.8,4.8],SPLIT=[3.4,7.4],FLIP=[8,10.3],SETTLE=[9.7
 // Loops overlap: each one after the first starts NEXT_EARLY seconds before
 // the last one's bar has settled, so new rows already come in while it
 // settles (the new loop's own first bar waits until then).
+const SLIDE_SHARE=.5,THIN=[.3,4.6];
 const NEXT_EARLY=.9,PERIOD=SETTLE[1]-NEXT_EARLY;
 // Light mode draws in solid black; dark mode in the text color at 90%.
 const CANTOR_MAX={light:1,dark:.9};
@@ -151,7 +152,9 @@ const FLIP_SOFT=2.8;
 const SPLIT_MAX=Y_LEVELS-1+SPLIT_OVERLAP;
 function cantorIntervals(amount,overlap=1){
   let pieces=[[0,1]];
-  for(let j=0;j<amount;j++){
+  // With overlap, levels stop at Y_LEVELS (the y split), so it ends with the
+  // same pieces as x.
+  for(let j=0;j<(overlap===1?amount:Math.min(amount,Y_LEVELS));j++){
     const open=overlap===1?Math.min(1,amount-j):smoother(Math.min(1,(amount-j)/overlap));
     const keep=(1-GAP*open)/2;
     pieces=pieces.flatMap(([a,b])=>[[a,a+keep*(b-a)],[b-keep*(b-a),b]]);
@@ -165,9 +168,15 @@ function cantorState(t){
   // rows, spaced far apart, come in fast; the rest follow, closing up.
   const h=ROW_START.h+(ROW_END-ROW_START.h)*squeeze,start=ROW_START.h+ROW_START.gap;
   const gap=Math.max(0,start*(ROW_END/start)**squeeze-h);
+  // As the ladder slides up it also squeezes: the rows above the vertical
+  // lines (k < X_LEVELS) thin to nothing, so it slides only SLIDE_SHARE of
+  // the way and the rows seem to compress away rather than leave the box.
+  // The thinning starts sooner than the slide (THIN), already as the rows
+  // come in.
+  const slide=easeSoft(t,SLIDE);
   return {
-    h,gap,
-    offset:-X_LEVELS*ROW_END*easeSoft(t,SLIDE),
+    h,gap,thin:1-easeSoft(t,THIN),
+    offset:-X_LEVELS*ROW_END*SLIDE_SHARE*slide,
     ySplit:SPLIT_MAX*ease(t,SPLIT),
   };
 }
@@ -208,31 +217,43 @@ let flipBlocks=null;
 // is the text color throughout, the same as the ladder's first bar.
 const DEPTH_FADE=.2;
 const CELLS_X=X_PIECES[X_LEVELS].map(([x0,x1],i,all)=>[i?(all[i-1][1]+x0)/2:0,i<all.length-1?(x1+all[i+1][0])/2:1]);
+// While it flips, the slab also spins a quarter turn in its own plane (by
+// `spin`, about the square's center, clockwise as first seen), with the same
+// easing as the flip. The set looks the same turned a quarter, so it ends as
+// it would without the spin, but each block ends where another started: a
+// block's final column comes from its y extent (x' = 1−y once turned), and
+// its depth once flipped from its x (y' = x).
 // Screen corners are pulled toward whole pixels by `snap`, which is 1 as the
 // flip starts and as the bar finishes settling: there the 3D drawing lands
 // on exactly the pixels of the flat drawing (whose edges snap to pixels), so
 // the switch between the two shows no change.
-function paintFlip(target,size,angle,thick,late,settle,snap,bar,fg,bg){
-  flipBlocks??=cantorIntervals(SPLIT_MAX,SPLIT_OVERLAP).flatMap(([y0,y1])=>X_PIECES[X_LEVELS].map(([x0,x1],i)=>[[x0,x1],[y0,y1],y0===0?[x0,x1]:CELLS_X[i]]));
+function paintFlip(target,size,angle,spin,thick,late,settle,snap,bar,fg,bg){
+  const column=(a,b)=>X_PIECES[X_LEVELS].findIndex(([x0,x1])=>Math.abs(x0-a)<1e-9&&Math.abs(x1-b)<1e-9);
+  // Each block: its x and y extents, and the cell its stick settles into
+  // (its own column if it ends in the nearest row, else its column's cell).
+  flipBlocks??=cantorIntervals(SPLIT_MAX,SPLIT_OVERLAP).flatMap(([y0,y1])=>X_PIECES[X_LEVELS].map(([x0,x1])=>[[x0,x1],[y0,y1],x0===0?[1-y1,1-y0]:CELLS_X[column(1-y1,1-y0)]]));
+  const cs=Math.cos(spin),ss=Math.sin(spin);
+  const turnIn=([x,y,z])=>[.5+(x-.5)*cs-(y-.5)*ss,.5+(x-.5)*ss+(y-.5)*cs,z];
   const c=Math.cos(angle),s=Math.sin(angle),zs=[-thick,0];
   const turn=([x,y,z])=>{const rz=z+thick;return [x,y*c+rz*s,-y*s+rz*c-thick];};
   const project=([x,y,z])=>{const k=EYE[2]/(EYE[2]-z);return [(EYE[0]+(x-EYE[0])*k)*size,(EYE[1]+(y-EYE[1])*k)*size];};
-  const normals=FACES.map(([[nx,ny,nz]])=>[nx,ny*c+nz*s,-ny*s+nz*c]);
+  const normals=FACES.map(([[mx,my,nz]])=>{const nx=mx*cs-my*ss,ny=mx*ss+my*cs;return [nx,ny*c+nz*s,-ny*s+nz*c];});
   const mix=k=>`rgb(${bg.map((v,i)=>Math.round(v+(fg[i]-v)*Math.min(1,k))).join(',')})`;
   const light=normals.map(([nx,ny,nz])=>.35+.65*Math.max(0,(nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2])/LIGHT[2]));
   const along=DEPTH_FADE+(1-DEPTH_FADE)*late;
   const faces=[];
   for(const [xs,ys,cell] of flipBlocks)FACES.forEach(([,corners],f)=>{
-    const points=corners.map(([i,j,k])=>turn([xs[i],ys[j],zs[k]]));
+    const points=corners.map(([i,j,k])=>turn(turnIn([xs[i],ys[j],zs[k]])));
     const n=normals[f],p=points[0];
     if(n[0]*(EYE[0]-p[0])+n[1]*(EYE[1]-p[1])+n[2]*(EYE[2]-p[2])<=0)return;
     let depth=0;for(const q of points)depth+=(q[0]-EYE[0])**2+(q[1]-EYE[1])**2+(q[2]-EYE[2])**2;
     const screen=points.map((q,n)=>{
       let [x,y]=project(q);
-      if(settle>0){const [i,,k]=corners[n];x+=(cell[i]*size-x)*settle;y+=(bar[k]*size-y)*settle;}
+      if(settle>0){const [,j,k]=corners[n];x+=(cell[1-j]*size-x)*settle;y+=(bar[k]*size-y)*settle;}
       return snap>0?[x+(Math.round(x)-x)*snap,y+(Math.round(y)-y)*snap]:[x,y];
     });
-    faces.push([depth,f,screen,corners,1-late*(1-settle)*(1-DEPTH_FADE)*(ys[0]+ys[1])/2]);
+    const deepY=.5+((xs[0]+xs[1])/2-.5)*ss+((ys[0]+ys[1])/2-.5)*cs;
+    faces.push([depth,f,screen,corners,1-late*(1-settle)*(1-DEPTH_FADE)*Math.min(1,Math.max(0,deepY))]);
   });
   faces.sort((a,b)=>b[0]-a[0]);
   for(const [,f,points,corners,deep] of faces){
@@ -251,19 +272,25 @@ function paintFlip(target,size,angle,thick,late,settle,snap,bar,fg,bg){
   }
 }
 const rgbOf=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+const FIGURE_PAD=.25;
 function cantorFigure(){
-  const canvas=document.createElement('canvas');
+  const canvas=document.createElement('canvas');canvas.className='cantor-figure';
   canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Cantor set: a ladder of rows compressing into vertical lines, splitting into the two-dimensional Cantor set, then flipping up into a bar');
   const context=canvas.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)');
   let frame=0,visible=true,elapsed=0,last=0;
   const layer=document.createElement('canvas');
   // Paints global time `time`: the current loop at time % PERIOD and, in the
   // overlap, the previous loop's bar still settling on top of it.
+  // The canvas reaches FIGURE_PAD of the box past each side (shared.css), so
+  // the 3D part, spinning and in perspective, is not cut off at the box. The
+  // flat part stays clipped to the box, its mask. Drawing is in box pixels,
+  // offset by pad.
   function paint(time){
-    const dpr=Math.min(devicePixelRatio||1,2),size=Math.round(canvas.clientWidth*dpr);
+    const dpr=Math.min(devicePixelRatio||1,2),size=Math.round(canvas.clientWidth*dpr/(1+2*FIGURE_PAD));
     if(!size)return;
-    if(canvas.width!==size||canvas.height!==size)canvas.width=canvas.height=size;
-    context.clearRect(0,0,size,size);
+    const pad=Math.round(size*FIGURE_PAD),full=size+2*pad;
+    if(canvas.width!==full||canvas.height!==full)canvas.width=canvas.height=full;
+    context.clearRect(0,0,full,full);
     const t=time%PERIOD,previous=time>=PERIOD&&t<NEXT_EARLY?t+PERIOD:null;
     let color=getComputedStyle(canvas).color,[r,g,b]=color.match(/[\d.]+/g).map(Number);
     const dark=.2126*r+.7152*g+.0722*b>128,alpha=CANTOR_MAX[dark?'dark':'light'];
@@ -272,34 +299,41 @@ function cantorFigure(){
     const bg=/^#[0-9a-f]{6}$/i.test(background??'')?rgbOf(background):dark?[0,1,20]:[255,255,255];
     // Both parts are drawn opaque off screen, then laid on at the figure's
     // alpha the same way, so the switch between them changes no pixel.
-    if(layer.width!==size)layer.width=layer.height=size;
+    if(layer.width!==full)layer.width=layer.height=full;
     const target=layer.getContext('2d');
     const lay=()=>{context.globalAlpha=alpha;context.drawImage(layer,0,0);context.globalAlpha=1;};
     // `bar` is where the bar settles, [top, bottom]: the first bar of the loop
     // that takes over from it (by then already moving).
     const drawFlip=(t,bar=[0,THICK])=>{
       const flip=easeSoft(t,FLIP,FLIP_SOFT);
-      target.clearRect(0,0,size,size);
+      target.clearRect(0,0,full,full);
       const settle=ease(t,SETTLE);
-      paintFlip(target,size,Math.PI/2*flip,THICK*flip,ease(t,[(FLIP[0]+FLIP[1])/2,FLIP[1]]),settle,Math.max(1-smoother(Math.min(1,flip/.15)),settle),bar,[r,g,b],bg);
+      target.save();target.translate(pad,pad);
+      paintFlip(target,size,Math.PI/2*flip,Math.PI/2*flip,THICK*flip,ease(t,[(FLIP[0]+FLIP[1])/2,FLIP[1]]),settle,Math.max(1-smoother(Math.min(1,flip/.15)),settle),bar,[r,g,b],bg);
+      target.restore();
       lay();
     };
     if(t>FLIP[0])drawFlip(t);
     // While the previous bar settles, it stands in for this loop's first bar.
-    else{target.clearRect(0,0,size,size);drawLadder(target,t,size,color,previous!==null);lay();}
-    if(previous!==null){const {h,offset}=cantorState(t);drawFlip(previous,[offset,offset+h]);}
+    else{
+      target.clearRect(0,0,full,full);
+      target.save();target.translate(pad,pad);target.beginPath();target.rect(0,0,size,size);target.clip();
+      drawLadder(target,t,size,color,previous!==null);
+      target.restore();lay();
+    }
+    if(previous!==null){const {h,thin,offset}=cantorState(t);drawFlip(previous,[offset,offset+h*thin]);}
   }
   function drawLadder(context,t,size,color,skipFirst){
-    const {h,gap,offset,ySplit}=cantorState(t);
+    const {h,gap,thin,offset,ySplit}=cantorState(t);
     context.fillStyle=color;
     // Bands of rows: one per row down to X_LEVELS; rows past it all look
     // alike, so once the gaps are closed they draw as one band.
     const bands=[];
-    for(let k=skipFirst?1:0;;k++){
-      const top=offset+k*(h+gap);
-      if(top>=1)break;
+    for(let k=0,top=offset;top<1;k++){
+      const rowH=k<X_LEVELS?h*thin:h;
       if(k>=X_LEVELS&&gap<1e-4){bands.push([top,1,X_PIECES[X_LEVELS]]);break;}
-      bands.push([top,top+h,X_PIECES[Math.min(k,X_LEVELS)]]);
+      if(k>0||!skipFirst)bands.push([top,top+rowH,X_PIECES[Math.min(k,X_LEVELS)]]);
+      top+=rowH+gap;
     }
     // Edges snap to pixels the same way on both sides, so touching rows and
     // pieces meet without seams.

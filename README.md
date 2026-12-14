@@ -181,3 +181,6 @@ Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
 - The y split starts at 3.4s (was 4.2s), while the ladder is still sliding up.
 - The flip angle eases in more gently (smootherstep of u^2.8 over 2.3s from 8.0s) and peaks faster (~138°/s, was ~111°/s).
 - In light mode the Cantor figure is solid black (was the text color at 60%).
+- During the flip the slab also spins a quarter turn in its own plane, with the flip's easing. Fixed the y split ending with a half-open 6th level, so the 2D set is the same in x and y (and looks the same turned a quarter).
+- While sliding up, the rows above the vertical lines thin to nothing (from 0.3s, sooner than the slide) and the slide only goes half as far, so the ladder seems to compress away.
+- The Cantor canvas reaches 25% past each side of its box (margin box unchanged; .lipsum clips sideways overflow), so the 3D flip is no longer cut off; the flat part stays clipped to the box.

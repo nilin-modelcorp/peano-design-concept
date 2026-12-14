@@ -28,3 +28,8 @@
 
 /* Light/Dark toggle (presets.js), the one setting left on screen. */
 .theme-toggle{position:fixed;z-index:3;top:16px;right:16px;display:flex;background:#1d1e21f2;border:1px solid #3a3c41;border-radius:6px;overflow:hidden;font:14px "Schibsted Grotesk",system-ui,sans-serif}.theme-toggle button{padding:9px 13px;border:0;background:none;color:#9a9ea6;font:inherit;cursor:pointer}.theme-toggle button[aria-pressed=true]{color:#f2f3f5;background:#3a3c41}.theme-toggle button:focus-visible{outline:2px solid #8e9198;outline-offset:-3px}@media(max-width:500px){.theme-toggle{top:10px;right:10px}.theme-toggle button{padding:9px}}
+/* The Cantor figure's canvas reaches 25% of the box past each side (FIGURE_PAD
+   in branding.js), so its 3D flip is not cut off; its margin box is still the box. */
+.lipsum .brand-figure canvas.cantor-figure{width:150%;max-width:none;margin:-25%}
+/* …and that overflow must not make the page scroll sideways. */
+.lipsum{overflow-x:clip}
