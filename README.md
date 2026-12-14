@@ -195,3 +195,4 @@ Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
 - Accent gradient now goes orange → violet → text color, mixed in OKLab (no muddy RGB midpoint). Per theme: dark uses a softer orange rgb(238,150,96) and light violet rgb(178,160,232); light uses rgb(226,110,40) and violet rgb(128,92,206).
 - Cantor colors are less saturated: SATURATION = 0.7 scales the orange's and violet's OKLab chroma, keeping lightness and hue (dark: orange 220,159,123, violet 176,165,215; light: 205,125,83 and 124,103,181).
 - The Cantor animation plays 30% faster (SPEED = 1.3): a loop now takes about 7.5s instead of 9.7s. The timeline constants and ?cantor-t stay in animation seconds.
+- The violet in the Cantor gradient leans blue (hue turned 18°, toward periwinkle) to sit with the navy background and cool text: dark via 157,167,238 (161,169,219 after SATURATION), light via 96,103,216 (101,110,188).

@@ -293,12 +293,12 @@ const rgbOf=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 const FIGURE_PAD=.25,WIPE_SOFT=.6,SPEED=1.3;
 // The accent: the first bar, the slab's sides, and so the bar it ends as.
 // Per theme: the accent (the first bar, the slab's sides, and so the bar it
-// ends as) and a violet the gradient passes through on its way from the
+// ends as) and a blue-leaning violet (periwinkle) the gradient passes through on its way from the
 // accent to the text color. Dark mode's orange is softer, so it sits with
 // the 90% text color rather than shouting over it.
 const ACCENTS={
-  dark:{accent:[238,150,96],via:[178,160,232]},
-  light:{accent:[226,110,40],via:[128,92,206]},
+  dark:{accent:[238,150,96],via:[157,167,238]},
+  light:{accent:[226,110,40],via:[96,103,216]},
 };
 // SATURATION scales both colors' chroma (in OKLab), keeping lightness and hue.
 const ACCENT_ROWS=3,SATURATION=.7;
