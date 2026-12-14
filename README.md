@@ -196,3 +196,9 @@ Peano default pairs: pair 1 #bca0a0, #ffffff; pair 2 #ffffff, #98a2b9.
 - Cantor colors are less saturated: SATURATION = 0.7 scales the orange's and violet's OKLab chroma, keeping lightness and hue (dark: orange 220,159,123, violet 176,165,215; light: 205,125,83 and 124,103,181).
 - The Cantor animation plays 30% faster (SPEED = 1.3): a loop now takes about 7.5s instead of 9.7s. The timeline constants and ?cantor-t stay in animation seconds.
 - The violet in the Cantor gradient leans blue (hue turned 18°, toward periwinkle) to sit with the navy background and cool text: dark via 157,167,238 (161,169,219 after SATURATION), light via 96,103,216 (101,110,188).
+- The background stripes (cantor.js window band) shift from their blue-purple inks to the Cantor figure's muted orange going down the band (WINDOW_COLORS warm: #dc9f7b dark, #cd7d53 light), from 5% down to fully by 55%, while still fading out as before.
+- Stronger orange in the background stripes: warm is #eb9560 dark / #dc7a45 light, and the stripes are up to 1.6x as strong where they are orange. The Cantor figure's colors are fainter still: SATURATION 0.5 (was 0.7).
+- Cantor figure colors fainter again (SATURATION 0.35). The slab's sides start the text color and turn to the accent only late in the flip (SIDE_WARM 9.3–10.3s), so the orange arrives as it lands.
+- The Cantor figure has one fewer subdivision level: X_LEVELS = Y_LEVELS = 4 (was 5), so the ladder has 4 rows above the vertical lines and the 2D set ends at 16×16 pieces.
+- The Cantor figure is one color again (the text color; black in light mode): CANTOR_COLOR = false turns off the accent row, gradient, and colored slab sides. The accent code stays, switched off. The background stripes keep their orange.
+- Background stripes' orange back to the fainter level: warm #dc9f7b dark / #cd7d53 light, no extra strength where orange.

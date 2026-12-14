@@ -120,7 +120,7 @@ function peanoFigure(){
 // its acceleration starts and ends at 0), and the phases overlap, so one
 // movement is already under way as the last settles.
 // Reduced motion shows the flat 2D set, still.
-const X_LEVELS=5,Y_LEVELS=5,KEEP=2/5,GAP=1-2*KEEP,SPLIT_OVERLAP=2;
+const X_LEVELS=4,Y_LEVELS=4,KEEP=2/5,GAP=1-2*KEEP,SPLIT_OVERLAP=2;
 // The second row starts just below the box (spacing 1), so rows come in as
 // soon as the motion starts.
 const ROW_START={h:.16,gap:.84},ROW_END=1/8;
@@ -301,7 +301,8 @@ const ACCENTS={
   light:{accent:[226,110,40],via:[96,103,216]},
 };
 // SATURATION scales both colors' chroma (in OKLab), keeping lightness and hue.
-const ACCENT_ROWS=3,SATURATION=.7;
+// CANTOR_COLOR: whether the figure uses the accent colors at all (off: one color).
+const CANTOR_COLOR=false,SIDE_WARM=[9.3,10.3],ACCENT_ROWS=3,SATURATION=.35;
 // Colors are mixed in OKLab, so the gradient goes evenly in lightness and
 // hue instead of through the muddy middle a plain RGB mix gives.
 const toLinear=c=>{c/=255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;};
@@ -343,7 +344,9 @@ function cantorFigure(){
     let color=getComputedStyle(canvas).color,[r,g,b]=color.match(/[\d.]+/g).map(Number);
     const dark=.2126*r+.7152*g+.0722*b>128,alpha=CANTOR_MAX[dark?'dark':'light'];
     if(!dark){color='rgb(0,0,0)';r=g=b=0;}
-    const [accent,via]=Object.values(ACCENTS[dark?'dark':'light']).map(soften);
+    // With CANTOR_COLOR off the figure is all the text color: no accent row,
+    // gradient, or colored sides.
+    const [accent,via]=CANTOR_COLOR?Object.values(ACCENTS[dark?'dark':'light']).map(soften):[[r,g,b],[r,g,b]];
     const background=document.querySelector('#background-color')?.value;
     const bg=/^#[0-9a-f]{6}$/i.test(background??'')?rgbOf(background):dark?[0,1,20]:[255,255,255];
     // Both parts are drawn opaque off screen, then laid on at the figure's
@@ -375,7 +378,10 @@ function cantorFigure(){
       if(settle<1){
         slabContext.clearRect(0,0,full,full);
         slabContext.save();slabContext.translate(pad,pad);
-        paintFlip(slabContext,size,Math.PI/2*flip,SPIN*flip,THICK*flip,1-(1-SHRINK)*flip,flip,ease(t,[(FLIP[0]+FLIP[1])/2,FLIP[1]]),1-smoother(Math.min(1,flip/.15)),[r,g,b],accent,bg);
+        paintFlip(slabContext,size,Math.PI/2*flip,SPIN*flip,THICK*flip,1-(1-SHRINK)*flip,flip,ease(t,[(FLIP[0]+FLIP[1])/2,FLIP[1]]),1-smoother(Math.min(1,flip/.15)),[r,g,b],
+          // The sides start the text color and turn to the accent late in
+          // the flip (SIDE_WARM), so the orange arrives as it lands.
+          [r,g,b].map((v,i)=>v+(accent[i]-v)*ease(t,SIDE_WARM)),bg);
         slabContext.restore();
         if(settle>0){
           slabContext.globalCompositeOperation='destination-out';
@@ -397,7 +403,7 @@ function cantorFigure(){
     else{
       target.clearRect(0,0,full,full);
       target.save();target.translate(pad,pad);target.beginPath();target.rect(0,0,size,size);target.clip();
-      drawLadder(target,t,size,color,accentRamp(accent,via,[r,g,b]),previous!==null);
+      drawLadder(target,t,size,color,CANTOR_COLOR?accentRamp(accent,via,[r,g,b]):null,previous!==null);
       target.restore();lay();
     }
     // The ladder is clipped to the box, so the bar's target is too: with the
@@ -412,7 +418,7 @@ function cantorFigure(){
     // with them as they thin and is gone once they are.
     const rowBottom=n=>offset+(n+1)*h*thin+n*gap;
     const from=rowBottom(0)*size,to=rowBottom(ACCENT_ROWS)*size;
-    if(to-from>.01){
+    if(ramp&&to-from>.01){
       const gradient=context.createLinearGradient(0,from,0,to);
       for(let i=0;i<=12;i++)gradient.addColorStop(i/12,ramp(i/12));
       context.fillStyle=gradient;

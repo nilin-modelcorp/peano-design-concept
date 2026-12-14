@@ -10,7 +10,7 @@ const fragment=`precision highp float;
 uniform vec2 resolution;
 // gap: the cut between blocks, as a share of the parent square.
 uniform float pixelRatio,scrollOffset,opacity,blocks,gap,middleFade,drift,topBoost;
-uniform vec3 background,inks[8];
+uniform vec3 background,inks[8],warm;
 uniform int mode,shortSideRamps,copies,depthByLayer;
 // The window's section, top and bottom (incl. padding) as shares of the screen height.
 uniform vec2 band;
@@ -118,6 +118,10 @@ void main(){
  // And they are stronger toward the band's top: 1 + topBoost times as strong
  // there, easing linearly to 1x at its bottom.
  if(depthByLayer==1)fadeOut*=1.+topBoost*(1.-clamp((screen.y-band.x)/max(band.y-band.x,1e-4),0.,1.));
+ // Going down the band the stripes' color turns to warm (the Cantor
+ // figure's orange), from just below the top to fully by just past
+ // halfway, while they still fade out.
+ if(depthByLayer==1)ink=mix(ink,warm,smoothstep(.05,.55,clamp((screen.y-band.x)/max(band.y-band.x,1e-4),0.,1.)));
  gl_FragColor=vec4(mix(background,ink,mask*opacity*fadeOut*(1.-middleFade*middle)),1.);
 }`;
 function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
@@ -125,7 +129,7 @@ const program=gl.createProgram();const vs=shader(gl.VERTEX_SHADER,vertex),fs=sha
 gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);gl.useProgram(program);
 const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
 const position=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','inks','mode','blocks','gap','shortSideRamps','copies','middleFade','drift','depthByLayer','band','topBoost'].map(name=>[name,gl.getUniformLocation(program,name)]));
+const uniforms=Object.fromEntries(['resolution','pixelRatio','scrollOffset','opacity','background','inks','warm','mode','blocks','gap','shortSideRamps','copies','middleFade','drift','depthByLayer','band','topBoost'].map(name=>[name,gl.getUniformLocation(program,name)]));
 const modes=['bottom','top','height-middle','top-bottom','width-middle','left-right','center','edges'];
 let mode=2,shortSideRamps=1,pending=0;
 // Rightward drift, in plane widths per second (the front layer's screen
@@ -150,9 +154,10 @@ const WINDOW_LAYERS=4;
 // inks: one shade of blue-purple per layer, front first (bluer in light mode,
 // brighter in dark mode to read on navy). topBoost: how much stronger the
 // stripes are at the band's top than at its bottom (1 = twice as strong).
+// warm: the color the stripes turn to toward the band's bottom, a muted orange.
 const WINDOW_COLORS={
-  light:{background:'#ffffff',inks:['#7f9ae0','#8c95dc','#6c8fda','#8aa4e8'],opacity:.22,topBoost:1},
-  dark:{background:'#000114',inks:['#7b82e0','#9b7fe0','#6f8fe8','#a99cf0'],opacity:.16,topBoost:.6},
+  light:{background:'#ffffff',inks:['#7f9ae0','#8c95dc','#6c8fda','#8aa4e8'],opacity:.22,topBoost:1,warm:'#cd7d53'},
+  dark:{background:'#000114',inks:['#7b82e0','#9b7fe0','#6f8fe8','#a99cf0'],opacity:.16,topBoost:.6,warm:'#dc9f7b'},
 };
 const value=(control,fallback)=>control?Number(control.value):fallback;
 const middleFadeControl=document.querySelector('#middle-fade');
@@ -224,7 +229,7 @@ function draw(){
  gl.uniform1f(uniforms.middleFade,windowTarget?0:value(middleFadeControl,100)/100);
  // The window is fainter than the Cantor page's default.
  gl.uniform1f(uniforms.opacity,colors?colors.opacity:value(alpha,50)/100);gl.uniform1f(uniforms.topBoost,colors?colors.topBoost:0);
- gl.uniform3fv(uniforms.background,rgb(colors?colors.background:bg.value));
+ gl.uniform3fv(uniforms.background,rgb(colors?colors.background:bg.value));gl.uniform3fv(uniforms.warm,rgb(colors?colors.warm:'#000000'));
  gl.uniform3fv(uniforms.inks,colors?Array.from({length:8},(_,i)=>rgb(colors.inks[i%colors.inks.length])).flat():layerControls.flatMap(control=>rgb(control.value)));
  // The drift redraws every frame while the page is visible. It wraps at
  // the tile period (1 + gap plane widths), where the pattern repeats.
