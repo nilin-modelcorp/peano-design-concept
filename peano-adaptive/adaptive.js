@@ -316,14 +316,18 @@ function draw(){
   const now=performance.now();
   timeOffset+=(now-lastTime)/60000*Number(timeDriftControl.value);lastTime=now;
   colorOffset=(scrollY/h*Number(driftControl.value)+timeOffset)*cyclePeriod();
+  // Around a section the curve shows only in its frame strips: walk and draw
+  // just the parts of them on screen (window px, merged if they overlap),
+  // and nothing at all while neither is, which is most of the page.
+  const ranges=region?visibleStrips(h):[[0,h]];
   clearTimeout(tick);
-  if(Number(timeDriftControl.value)>0&&fadeSpace==='curve'&&paletteRgb.length>2)tick=setTimeout(schedule,50);
+  if(ranges.length&&Number(timeDriftControl.value)>0&&fadeSpace==='curve'&&paletteRgb.length>2)tick=setTimeout(schedule,50);
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   }
   context.setTransform(dpr,0,0,dpr,0,0);context.clearRect(0,0,w,h);
   const lineOpacity=Number(opacityControl.value)/100;
-  if(lineOpacity>0){
+  if(lineOpacity>0&&ranges.length){
     const interior=interiorRect(w,h);
     context.save();
     if(region){
@@ -337,7 +341,10 @@ function draw(){
       outside.rect(0,0,w,h);outside.rect(interior.x0,interior.y0,interior.x1-interior.x0,interior.y1-interior.y0);
       context.clip(outside,'evenodd');
     }
-    drawCurve(w,h);
+    let fade=false;
+    for(const [y0,y1] of interpolation==='alpha'?[[0,h]]:ranges)fade=drawCurve(w,h,y0,y1)||fade;
+    // The fade toward color 1 goes over everything drawn, once.
+    if(fade)fadeLines(w,h);
     context.restore();
     if(interior){context.fillStyle=lineFill(context,h);context.fillRect(interior.x0,interior.y0,interior.x1-interior.x0,interior.y1-interior.y0);}
     // Opacity is applied once to the finished layer, so thick overlapping
@@ -375,13 +382,22 @@ function curvePoints(view,w,h){
   const hole=interior&&{left:interior.x0,right:interior.x1,top:interior.y0,bottom:interior.y1};
   return buildCurve(mode,W,H,{...view,hole,level:Math.max(0,Math.round(FINEST-spread))}).points;
 }
-function drawCurve(w,h){
+// The frame strips' on-screen parts, in window px.
+function visibleStrips(h){
+  const strips=[[span.top,span.top+frameY],[span.bottom-frameY,span.bottom]]
+    .map(([a,b])=>[Math.max(0,a),Math.min(h,b)]).filter(([a,b])=>b>a);
+  if(strips.length===2&&strips[1][0]<=strips[0][1])return [[strips[0][0],Math.max(strips[0][1],strips[1][1])]];
+  return strips;
+}
+// Draws the curve between window rows y0 and y1 (the single and continuous
+// renderers walk only that part). Returns whether it wants fadeLines after.
+function drawCurve(w,h,y0=0,y1=h){
   context.globalAlpha=1;
   context.strokeStyle=lineControl.value;
   lineStyle(context,scale);
-  const low=patternY/scale-2,high=(patternY+h)/scale+2;
+  const low=(patternY+y0)/scale-2,high=(patternY+y1)/scale+2;
   if(interpolation!=='alpha'){
-    const view={top:patternY/scale,height:h/scale,mode,shortSide,ramp,spread};
+    const view={top:(patternY+y0)/scale,height:(y1-y0)/scale,mode,shortSide,ramp,spread};
     const points=curvePoints(view,w,h);
     context.beginPath();
     const curveColoring=fadeSpace==='curve';
@@ -414,8 +430,8 @@ function drawCurve(w,h){
     flush();
     // Stroke in key order, not first-seen order: buckets' round caps overlap,
     // and a draw order that changed from frame to frame made the overlaps flicker.
-    if(curveColoring){for(const [bucket,path] of [...fadeBatches].sort((a,b)=>a[0]-b[0])){context.strokeStyle=keyColor(bucket);context.stroke(path);}fadeLines(w,h);}else context.stroke();
-    return;
+    if(curveColoring){for(const [bucket,path] of [...fadeBatches].sort((a,b)=>a[0]-b[0])){context.strokeStyle=keyColor(bucket);context.stroke(path);}}else context.stroke();
+    return curveColoring;
   }
   // Each level is drawn opaque into its own layer (so overlapping strokes
   // never stack: within a level every pixel has one alpha), then masked by a
@@ -450,7 +466,7 @@ function drawCurve(w,h){
     context.setTransform(1,0,0,1,0,0);context.drawImage(levelCanvas,0,0);context.setTransform(dpr,0,0,dpr,0,0);
     context.globalCompositeOperation='source-over';
   }
-  if(fadeSpace==='curve'&&paletteColors.length>1)fadeLines(w,h);
+  return fadeSpace==='curve'&&paletteColors.length>1;
 }
 // One level's polyline as a single Path2D in curve units, cached with the
 // geometry; scrolling only changes the transform.

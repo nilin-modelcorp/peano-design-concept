@@ -146,7 +146,7 @@ const windowTarget=canvas.dataset.window||null;
 // px the band reaches past the element's bottom: 0, so the stripes end where
 // the Peano section (and its frame, 48px further down) begins.
 const WINDOW_PAD=0;
-const WINDOW_LAYERS=4;
+const WINDOW_LAYERS=4,WINDOW_ROWS=8;
 // opacity: contrast of the full-contrast layer (the Cantor page defaults to
 // .5): a bit more in light mode, where the ink is pale, and less in dark.
 // Colored inks stand out more than the old grays (#d9d9d9 / #5b594a), so the
@@ -178,6 +178,7 @@ function windowColors(){
  return WINDOW_COLORS[.2126*r+.7152*g+.0722*b>.5?'dark':'light'];
 }
 // The band in device pixels from the top, or null when it is off screen.
+let lastClip='';
 function windowBand(h,ratio){
  const element=document.querySelector(windowTarget);
  if(!element)return null;
@@ -194,7 +195,9 @@ function windowBand(h,ratio){
  if(element.style.marginBottom!==gapBelow)element.style.marginBottom=gapBelow;
  const top=0,bottom=Math.min(h,pageBottom-scrollY);
  if(bottom<=top)return null;
- canvas.style.clipPath=`inset(${top}px 0 ${h-bottom}px 0)`;
+ // Set only when it changes (the style reads back normalized, so keep our own).
+ const clip=`inset(${top}px 0 ${h-bottom}px 0)`;
+ if(lastClip!==clip)canvas.style.clipPath=lastClip=clip;
  // The whole band, even where it runs off screen, for the fineness ramp:
  // x gets finer going down it.
  gl.uniform2f(uniforms.band,-scrollY/h,(pageBottom-scrollY)/h);
@@ -202,10 +205,15 @@ function windowBand(h,ratio){
 }
 function draw(){
  pending=0;const ratio=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;
- const width=Math.round(w*ratio),height=Math.round(h*ratio);
+ // In a window the stripes are full-height lines: down the screen only the
+ // fade, fineness and color change, all smoothly. So the canvas is rendered
+ // WINDOW_ROWS times coarser vertically (full resolution across) and the
+ // browser stretches it, for that many times fewer pixels to shade.
+ const yRatio=ratio/(windowTarget?WINDOW_ROWS:1);
+ const width=Math.round(w*ratio),height=Math.round(h*yRatio);
  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);}
  if(windowTarget){
-   const band=windowBand(h,ratio);
+   const band=windowBand(h,yRatio);
    canvas.hidden=!band;
    if(!band){schedule();return;}
    // Shade only the band's rows.
